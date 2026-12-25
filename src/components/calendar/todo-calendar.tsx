@@ -14,6 +14,7 @@ import { cn } from "cn"
 import { CalendarCheck2Icon } from "lucide-react"
 import { toast } from "sonner"
 
+import { CalendarViewToggle } from "@/components/calendar/calendar-view-toggle"
 import { TodoCalendarActionsProvider } from "@/components/calendar/todo-calendar-context"
 import { TodoMonthView } from "@/components/calendar/todo-month-view"
 import { TodoWeekView } from "@/components/calendar/todo-week-view"
@@ -24,7 +25,13 @@ import {
 } from "@/components/reui/event-calendar/event-calendar"
 import { EventCalendarContent } from "@/components/reui/event-calendar/event-calendar-content"
 import type { EventCalendarI18nOverrides } from "@/components/reui/event-calendar/event-calendar-i18n"
-import { EventCalendarNav } from "@/components/reui/event-calendar/event-calendar-nav"
+import {
+  EventCalendarNav,
+  EventCalendarNavNext,
+  EventCalendarNavPrev,
+  EventCalendarNavToday,
+  EventCalendarTitle,
+} from "@/components/reui/event-calendar/event-calendar-nav"
 import type {
   CalendarEvent,
   EventCalendarOccurrence,
@@ -45,6 +52,7 @@ import {
 } from "@/components/ui/empty"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   NEW_TASK_DRAFT_ID,
   createDraftCalendarTask,
@@ -397,7 +405,18 @@ function TodoCalendarInner() {
               style={CALENDAR_STYLE}
               className="min-h-0 flex-1 w-full"
             >
-              <EventCalendarNav />
+              <EventCalendarNav>
+                <TooltipProvider delay={600} closeDelay={0} timeout={300}>
+                  <EventCalendarNavToday />
+                  <CalendarViewToggle className="mx-1" />
+                  <div className="flex items-center">
+                    <EventCalendarNavPrev />
+                    <EventCalendarNavNext />
+                  </div>
+                  <EventCalendarTitle className="ms-3" />
+                  <div className="grow" />
+                </TooltipProvider>
+              </EventCalendarNav>
               <EventCalendarContent components={CALENDAR_VIEW_COMPONENTS} />
             </EventCalendar>
           </TodoCalendarActionsProvider>
