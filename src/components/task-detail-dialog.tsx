@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, type KeyboardEvent } from "react"
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react"
 import { format, startOfDay } from "date-fns"
 import { ko } from "date-fns/locale"
 import { cn } from "cn"
@@ -45,8 +45,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
-import { Textarea } from "@/components/ui/textarea"
 import {
   Tooltip,
   TooltipContent,
@@ -64,21 +62,10 @@ import {
 } from "@/lib/subtasks"
 import {
   MAX_SUBTASK_DEPTH,
-  TASK_STATUS_LABEL,
   type CalendarTaskData,
   type SubtaskItem,
   type TaskStatus,
 } from "@/types/calendar"
-
-const STATUS_BADGE_VARIANT: Record<
-  TaskStatus,
-  "outline" | "info-light" | "warning-light" | "success-light"
-> = {
-  todo: "outline",
-  in_progress: "info-light",
-  in_review: "warning-light",
-  done: "success-light",
-}
 
 const NO_PROJECT_VALUE = "__none__"
 
@@ -126,7 +113,12 @@ function SubtaskRow({
   const canAddChild = depth < MAX_SUBTASK_DEPTH
 
   const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+    if (
+      event.key === "Enter" &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.nativeEvent.isComposing
+    ) {
       event.preventDefault()
       onAddSiblingSubtask(parentId)
     }
@@ -286,9 +278,6 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
   const [draftProjectName, setDraftProjectName] = useState<string | undefined>(
     task.data?.projectName
   )
-  const [draftDescription, setDraftDescription] = useState(
-    task.data?.description ?? ""
-  )
   const [draftSubtasks, setDraftSubtasks] = useState<SubtaskItem[]>(
     task.data?.subtasks ?? []
   )
@@ -337,18 +326,45 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
     setExpandedIds((current) => ({ ...current, [id]: open }))
   }
 
-  const handleSave = () => {
+  const handleSave = useCallback(() => {
     onSave({
       id: task.id,
       title: draftTitle.trim() || task.title,
       date: startOfDay(draftDate),
       status: draftStatus,
       projectName: draftProjectName,
-      description: draftDescription,
+      description: task.data?.description ?? "",
       subtasks: normalizeSubtasksForSave(draftSubtasks),
     })
     onClose()
-  }
+  }, [
+    draftDate,
+    draftProjectName,
+    draftStatus,
+    draftSubtasks,
+    draftTitle,
+    onClose,
+    onSave,
+    task.data?.description,
+    task.id,
+    task.title,
+  ])
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.key === "Enter" &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.isComposing
+      ) {
+        event.preventDefault()
+        handleSave()
+      }
+    }
+
+    window.addEventListener("keydown", handleGlobalKeyDown)
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown)
+  }, [handleSave])
 
   return (
     <>
@@ -373,7 +389,7 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
               onChange={(event) => setDraftTitle(event.target.value)}
               placeholder="할 일 제목"
               aria-label="할 일 제목"
-              className="h-auto min-w-0 flex-1 border-0 bg-transparent px-0 py-0.5 text-xl font-semibold tracking-tight text-foreground shadow-none focus-visible:ring-0 sm:text-2xl dark:bg-transparent"
+              className="h-auto min-w-0 flex-1 border-0 bg-transparent px-0 py-0.5 text-2xl leading-tight font-semibold tracking-tight text-foreground shadow-none focus-visible:ring-0 md:text-[28px] dark:bg-transparent"
             />
           </div>
 
@@ -391,7 +407,9 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
             >
               <CheckIcon aria-hidden="true" />
             </TooltipTrigger>
-            <TooltipContent side="left">저장하고 닫기</TooltipContent>
+            <TooltipContent side="left">
+              저장하고 닫기 (Ctrl+Enter)
+            </TooltipContent>
           </Tooltip>
         </div>
 
@@ -473,10 +491,6 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-
-          <Badge variant={STATUS_BADGE_VARIANT[draftStatus]}>
-            {TASK_STATUS_LABEL[draftStatus]}
-          </Badge>
         </div>
       </div>
 
@@ -526,24 +540,6 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
                 ))}
               </div>
             ) : null}
-          </section>
-
-          <Separator />
-
-          <section aria-label="메모" className="flex flex-col gap-2">
-            <label
-              htmlFor={`task-note-${task.id}`}
-              className="text-xs font-medium text-muted-foreground"
-            >
-              메모
-            </label>
-            <Textarea
-              id={`task-note-${task.id}`}
-              value={draftDescription}
-              onChange={(event) => setDraftDescription(event.target.value)}
-              placeholder="할 일에 대한 세부 메모나 참고 내용을 남겨보세요..."
-              className="min-h-24 resize-none bg-muted/20"
-            />
           </section>
         </div>
       </ScrollArea>
