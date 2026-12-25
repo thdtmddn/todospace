@@ -1,0 +1,361 @@
+"use client"
+
+import { useState, type ReactNode } from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { cn } from "cn"
+import { toast } from "sonner"
+import {
+  BellIcon,
+  BookOpenIcon,
+  CalendarIcon,
+  CheckIcon,
+  ChevronsUpDownIcon,
+  HomeIcon,
+  LogOutIcon,
+  MoreHorizontalIcon,
+  PlusIcon,
+  SettingsIcon,
+  UserIcon,
+} from "lucide-react"
+
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarSeparator,
+} from "@/components/ui/sidebar"
+
+interface Workspace {
+  id: string
+  name: string
+  plan: string
+  initials: string
+}
+
+interface NavItem {
+  id: string
+  label: string
+  href: string
+  icon: ReactNode
+}
+
+const WORKSPACES: Workspace[] = [
+  {
+    id: "workspace-ai",
+    name: "Workspace w/AI",
+    plan: "Personal",
+    initials: "WA",
+  },
+  {
+    id: "school",
+    name: "학교활동",
+    plan: "Personal",
+    initials: "SC",
+  },
+  {
+    id: "personal",
+    name: "TodoSpace 개인",
+    plan: "Free",
+    initials: "TS",
+  },
+]
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    id: "home",
+    label: "홈",
+    href: "/",
+    icon: <HomeIcon aria-hidden="true" />,
+  },
+  {
+    id: "calendar",
+    label: "캘린더",
+    href: "/calendar",
+    icon: <CalendarIcon aria-hidden="true" />,
+  },
+  {
+    id: "books",
+    label: "Books",
+    href: "/books",
+    icon: <BookOpenIcon aria-hidden="true" />,
+  },
+]
+
+function BrandMark({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "bg-sidebar-primary text-sidebar-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-md",
+        className
+      )}
+    >
+      <svg
+        viewBox="25.5002 25.1352 50 50"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="size-3"
+      >
+        <circle cx="70.634" cy="29.8334" r="4.69799" fill="currentColor" />
+        <path
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M25.668 57.0144V29.8332C25.668 27.2386 27.7713 25.1352 30.366 25.1352C32.9606 25.1352 35.0639 27.2386 35.0639 29.8332V57.0144C35.0639 61.833 38.9702 65.7392 43.7888 65.7392H57.2116C62.0302 65.7392 65.9364 61.833 65.9364 57.0144V43.7258C65.9364 41.1312 68.0398 39.0278 70.6344 39.0278C73.229 39.0278 75.3324 41.1312 75.3324 43.7258V57.0144C75.3324 67.0222 67.2194 75.1352 57.2116 75.1352H43.7888C33.7809 75.1352 25.668 67.0222 25.668 57.0144Z"
+          fill="currentColor"
+        />
+      </svg>
+    </span>
+  )
+}
+
+function WorkspaceSwitcher({
+  workspace,
+  onSelect,
+}: {
+  workspace: Workspace
+  onSelect: (workspace: Workspace) => void
+}) {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <SidebarMenuButton
+                type="button"
+                size="lg"
+                className="aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
+              />
+            }
+          >
+            <BrandMark className="size-8 rounded-lg [&>svg]:size-4" />
+            <span className="grid min-w-0 flex-1 text-left leading-tight">
+              <span className="truncate text-sm font-medium">
+                {workspace.name}
+              </span>
+              <span className="text-sidebar-foreground/70 truncate text-xs">
+                {workspace.plan}
+              </span>
+            </span>
+            <ChevronsUpDownIcon
+              className="ml-auto opacity-60"
+              aria-hidden="true"
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="bottom"
+            align="start"
+            className="w-auto min-w-56"
+          >
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>워크스페이스</DropdownMenuLabel>
+              {WORKSPACES.map((item) => (
+                <DropdownMenuItem
+                  key={item.id}
+                  onClick={() => {
+                    onSelect(item)
+                    toast.success("워크스페이스 전환", {
+                      description: `${item.name} 공간으로 전환했습니다.`,
+                    })
+                  }}
+                >
+                  <Avatar size="sm">
+                    <AvatarFallback>{item.initials}</AvatarFallback>
+                  </Avatar>
+                  <span className="truncate">{item.name}</span>
+                  {item.id === workspace.id ? (
+                    <CheckIcon
+                      className="ml-auto size-3.5"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                onClick={() =>
+                  toast("새 워크스페이스", {
+                    description: "워크스페이스 생성 기능은 곧 연결됩니다.",
+                  })
+                }
+              >
+                <PlusIcon aria-hidden="true" />
+                새 워크스페이스
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
+
+function PrimaryNav() {
+  const pathname = usePathname()
+
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>메뉴</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {NAV_ITEMS.map((item) => {
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href)
+
+            return (
+              <SidebarMenuItem key={item.id}>
+                <SidebarMenuButton
+                  render={
+                    <Link
+                      href={item.href}
+                      aria-current={isActive ? "page" : undefined}
+                    />
+                  }
+                  isActive={isActive}
+                  tooltip={item.label}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+function AccountMenu() {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <SidebarMenuButton
+                type="button"
+                size="lg"
+                className="aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
+              />
+            }
+          >
+            <Avatar>
+              <AvatarFallback>TS</AvatarFallback>
+            </Avatar>
+            <span className="grid min-w-0 flex-1 text-left leading-tight">
+              <span className="truncate text-sm font-medium">s3xng_w0.o</span>
+              <span className="text-sidebar-foreground/70 truncate text-xs">
+                TodoSpace
+              </span>
+            </span>
+            <MoreHorizontalIcon
+              className="ml-auto opacity-60"
+              aria-hidden="true"
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="right"
+            align="end"
+            className="w-auto min-w-48"
+          >
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>s3xng_w0.o</DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                onClick={() =>
+                  toast("프로필", {
+                    description: "프로필 설정은 Supabase 인증 연동 후 활성화됩니다.",
+                  })
+                }
+              >
+                <UserIcon aria-hidden="true" />
+                프로필
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() =>
+                  toast("알림", {
+                    description: "새로운 알림이 없습니다.",
+                  })
+                }
+              >
+                <BellIcon aria-hidden="true" />
+                알림
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() =>
+                  toast("설정", {
+                    description: "워크스페이스 환경설정 화면을 준비 중입니다.",
+                  })
+                }
+              >
+                <SettingsIcon aria-hidden="true" />
+                설정
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                onClick={() =>
+                  toast("로그아웃", {
+                    description: "현재 로컬 디자인 프리뷰 모드입니다.",
+                  })
+                }
+              >
+                <LogOutIcon aria-hidden="true" />
+                로그아웃
+                <DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
+
+export function AppSidebar() {
+  const [workspace, setWorkspace] = useState<Workspace>(WORKSPACES[0])
+
+  return (
+    <Sidebar variant="inset" collapsible="icon">
+      <SidebarHeader>
+        <WorkspaceSwitcher workspace={workspace} onSelect={setWorkspace} />
+      </SidebarHeader>
+
+      <SidebarContent role="navigation" aria-label="주요 메뉴">
+        <PrimaryNav />
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarSeparator className="mx-0" />
+        <AccountMenu />
+      </SidebarFooter>
+    </Sidebar>
+  )
+}
