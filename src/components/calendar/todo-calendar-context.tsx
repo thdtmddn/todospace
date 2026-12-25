@@ -11,6 +11,7 @@ interface TodoCalendarActions {
     nextStatus: TaskStatus
   ) => void
   onOpenTaskDetail: (taskId: string) => void
+  onMoveTask: (taskId: string, targetDate: Date) => void
 }
 
 const TodoCalendarActionsContext = createContext<TodoCalendarActions | null>(

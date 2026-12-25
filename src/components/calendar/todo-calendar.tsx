@@ -278,12 +278,41 @@ function TodoCalendarInner() {
     [handleStatusChange]
   )
 
+  const handleMoveTask = useCallback(
+    (taskId: string, targetDate: Date) => {
+      const nextStart = startOfDay(targetDate)
+      const nextEnd = addDays(nextStart, 1)
+      const targetEvent = events.find((event) => event.id === taskId)
+      if (!targetEvent || isSameDay(targetEvent.start, nextStart)) {
+        return
+      }
+
+      setEvents((current) =>
+        current.map((event) =>
+          event.id === taskId
+            ? {
+                ...event,
+                start: nextStart,
+                end: nextEnd,
+              }
+            : event
+        )
+      )
+      setSelectedDate(nextStart)
+      toast.success("일정을 이동했습니다", {
+        description: `${targetEvent.title} · ${format(nextStart, "M월 d일 (EEE)", { locale: ko })}`,
+      })
+    },
+    [events]
+  )
+
   const calendarActions = useMemo(
     () => ({
       onStatusChange: handleStatusChange,
       onOpenTaskDetail: setEditingTaskId,
+      onMoveTask: handleMoveTask,
     }),
-    [handleStatusChange]
+    [handleMoveTask, handleStatusChange]
   )
 
   return (

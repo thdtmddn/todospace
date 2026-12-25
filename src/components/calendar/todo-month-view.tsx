@@ -71,7 +71,10 @@ export function TodoMonthView() {
   const instance = useEventCalendar<CalendarTaskData>()
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
-  const { onStatusChange, onOpenTaskDetail } = useTodoCalendarActions()
+  const { onStatusChange, onOpenTaskDetail, onMoveTask } =
+    useTodoCalendarActions()
+  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null)
+  const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null)
 
   const anchorDate = useEventCalendarSelector((state) => state.date)
   const events = useEventCalendarSelector<
@@ -280,12 +283,41 @@ export function TodoMonthView() {
                         event
                       )
                     }}
+                    onDragOver={(event) => {
+                      event.preventDefault()
+                      event.dataTransfer.dropEffect = "move"
+                      if (dragOverDayKey !== dayKey) {
+                        setDragOverDayKey(dayKey)
+                      }
+                    }}
+                    onDragLeave={(event) => {
+                      if (
+                        !event.currentTarget.contains(
+                          event.relatedTarget as Node | null
+                        )
+                      ) {
+                        setDragOverDayKey((current) =>
+                          current === dayKey ? null : current
+                        )
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault()
+                      const taskId = event.dataTransfer.getData("text/plain")
+                      setDragOverDayKey(null)
+                      setDraggingTaskId(null)
+                      if (taskId) {
+                        onMoveTask(taskId, day)
+                      }
+                    }}
                     className={cn(
                       "flex min-h-0 min-w-0 cursor-pointer flex-col gap-1 overflow-hidden p-1.5 transition-colors hover:bg-accent/25",
                       colIndex < 6 && "border-e border-border/60",
                       isAlternateMonth && "bg-muted/15",
                       isToday && "bg-primary/5",
-                      viewConfig.dayClassName?.(day)
+                      viewConfig.dayClassName?.(day),
+                      dragOverDayKey === dayKey &&
+                        "bg-primary/10 ring-2 ring-inset ring-primary/60"
                     )}
                   >
                     <div className="flex shrink-0 items-center gap-1 px-0.5">
@@ -321,6 +353,16 @@ export function TodoMonthView() {
                             key={task.id}
                             role="button"
                             tabIndex={0}
+                            draggable
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData("text/plain", task.id)
+                              event.dataTransfer.effectAllowed = "move"
+                              setDraggingTaskId(task.id)
+                            }}
+                            onDragEnd={() => {
+                              setDraggingTaskId(null)
+                              setDragOverDayKey(null)
+                            }}
                             onClick={(event) => {
                               event.stopPropagation()
                               settings.onSlotClick?.(
@@ -339,7 +381,10 @@ export function TodoMonthView() {
                                 onOpenTaskDetail(task.id)
                               }
                             }}
-                            className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70"
+                            className={cn(
+                              "flex min-w-0 cursor-grab items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
+                              draggingTaskId === task.id && "opacity-45"
+                            )}
                           >
                             <TaskStatusCheckbox
                               status={status}
