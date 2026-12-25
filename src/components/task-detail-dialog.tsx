@@ -50,7 +50,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { getProjectSummaries } from "@/lib/projects"
 import {
   addChildSubtask,
   addRootSubtask,
@@ -66,6 +65,7 @@ import {
   type SubtaskItem,
   type TaskStatus,
 } from "@/types/calendar"
+import type { ProjectItem } from "@/types/project"
 
 const NO_PROJECT_VALUE = "__none__"
 
@@ -74,6 +74,7 @@ export interface TaskDetailSavePayload {
   title: string
   date: Date
   status: TaskStatus
+  projectId: string | null
   projectName?: string
   description: string
   subtasks: SubtaskItem[]
@@ -263,20 +264,37 @@ function SubtaskRow({
 
 interface TaskDetailFormProps {
   task: CalendarEvent<CalendarTaskData>
+  projects: ProjectItem[]
   onSave: (payload: TaskDetailSavePayload) => void
   onClose: () => void
 }
 
-function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
-  const projects = useMemo(() => getProjectSummaries(), [])
-
+function TaskDetailForm({
+  task,
+  projects,
+  onSave,
+  onClose,
+}: TaskDetailFormProps) {
   const [draftTitle, setDraftTitle] = useState(task.title)
   const [draftStatus, setDraftStatus] = useState<TaskStatus>(
     task.data?.status ?? "todo"
   )
   const [draftDate, setDraftDate] = useState<Date>(() => startOfDay(task.start))
-  const [draftProjectName, setDraftProjectName] = useState<string | undefined>(
-    task.data?.projectName
+  const [draftProjectId, setDraftProjectId] = useState<string | null>(() => {
+    if (task.data?.projectId !== undefined) {
+      return task.data.projectId
+    }
+    if (task.data?.projectName) {
+      return (
+        projects.find((project) => project.name === task.data?.projectName)
+          ?.id ?? null
+      )
+    }
+    return null
+  })
+  const selectedProject = useMemo(
+    () => projects.find((project) => project.id === draftProjectId),
+    [projects, draftProjectId]
   )
   const [draftSubtasks, setDraftSubtasks] = useState<SubtaskItem[]>(
     task.data?.subtasks ?? []
@@ -332,19 +350,21 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
       title: draftTitle.trim() || task.title,
       date: startOfDay(draftDate),
       status: draftStatus,
-      projectName: draftProjectName,
+      projectId: draftProjectId,
+      projectName: selectedProject?.name,
       description: task.data?.description ?? "",
       subtasks: normalizeSubtasksForSave(draftSubtasks),
     })
     onClose()
   }, [
     draftDate,
-    draftProjectName,
+    draftProjectId,
     draftStatus,
     draftSubtasks,
     draftTitle,
     onClose,
     onSave,
+    selectedProject?.name,
     task.data?.description,
     task.id,
     task.title,
@@ -468,7 +488,7 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
             >
               <FolderIcon aria-hidden="true" />
               <span className="max-w-44 truncate">
-                {draftProjectName ?? "프로젝트 선택"}
+                {selectedProject?.name ?? "프로젝트 선택"}
               </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -479,10 +499,10 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
               <DropdownMenuGroup>
                 <DropdownMenuLabel>프로젝트</DropdownMenuLabel>
                 <DropdownMenuRadioGroup
-                  value={draftProjectName ?? NO_PROJECT_VALUE}
+                  value={draftProjectId ?? NO_PROJECT_VALUE}
                   onValueChange={(value) =>
-                    setDraftProjectName(
-                      value === NO_PROJECT_VALUE ? undefined : value
+                    setDraftProjectId(
+                      value === NO_PROJECT_VALUE ? null : value
                     )
                   }
                 >
@@ -492,7 +512,7 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
                   {projects.map((project) => (
                     <DropdownMenuRadioItem
                       key={project.id}
-                      value={project.name}
+                      value={project.id}
                     >
                       {project.name}
                     </DropdownMenuRadioItem>
@@ -559,6 +579,7 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
 
 interface TaskDetailDialogProps {
   task: CalendarEvent<CalendarTaskData> | null
+  projects: ProjectItem[]
   open: boolean
   onOpenChange: (open: boolean) => void
   onSave: (payload: TaskDetailSavePayload) => void
@@ -566,6 +587,7 @@ interface TaskDetailDialogProps {
 
 export function TaskDetailDialog({
   task,
+  projects,
   open,
   onOpenChange,
   onSave,
@@ -581,6 +603,7 @@ export function TaskDetailDialog({
           <TaskDetailForm
             key={task.id}
             task={task}
+            projects={projects}
             onSave={onSave}
             onClose={() => onOpenChange(false)}
           />

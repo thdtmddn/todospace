@@ -1,92 +1,173 @@
-import type { ProjectProgressSummary } from "@/types/project"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
-const INITIAL_PROJECTS: ProjectProgressSummary[] = [
-  {
-    id: "todospace-web",
-    name: "TodoSpace 웹 디자인",
-    progress: 72,
-    completedTasks: 13,
-    totalTasks: 18,
-  },
-  {
-    id: "english-exam",
-    name: "영어 시험 문제 출제",
-    progress: 85,
-    completedTasks: 17,
-    totalTasks: 20,
-  },
-  {
-    id: "optimal-study-todo",
-    name: "공부 최적 To-do List",
-    progress: 64,
-    completedTasks: 9,
-    totalTasks: 14,
-  },
-  {
-    id: "youth-data-b2b",
-    name: "청소년 데이터 중계/수집 (B2B)",
-    progress: 40,
-    completedTasks: 6,
-    totalTasks: 15,
-  },
-  {
-    id: "youth-soccer",
-    name: "Youth Soccer Popularization",
-    progress: 55,
-    completedTasks: 11,
-    totalTasks: 20,
-  },
-  {
-    id: "roblox-gotospace",
-    name: "roblox-gotospace",
-    progress: 33,
-    completedTasks: 4,
-    totalTasks: 12,
-  },
-  {
-    id: "fireside-docs",
-    name: "Fireside 1% 문서화",
-    progress: 92,
-    completedTasks: 11,
-    totalTasks: 12,
-  },
-  {
-    id: "midterm-materials",
-    name: "내신대비 자료 정리",
-    progress: 48,
-    completedTasks: 12,
-    totalTasks: 25,
-  },
-  {
-    id: "lecture-prep",
-    name: "학생부특강 발표 준비",
-    progress: 100,
-    completedTasks: 8,
-    totalTasks: 8,
-  },
-  {
-    id: "simrye-archive",
-    name: "심례 총정리 아카이브",
-    progress: 28,
-    completedTasks: 5,
-    totalTasks: 18,
-  },
-  {
-    id: "prisoner-dilemma-booth",
-    name: "죄수의 딜레마 체험 부스",
-    progress: 60,
-    completedTasks: 9,
-    totalTasks: 15,
-  },
-  {
-    id: "vault-heist-app",
-    name: "금고 털이 작전 부스 앱",
-    progress: 18,
-    completedTasks: 2,
-    totalTasks: 11,
-  },
-]
+import type { Database, Tables } from "@/types/database"
+import type { ProjectItem, ProjectProgressSummary } from "@/types/project"
 
-export function getProjectSummaries(): ProjectProgressSummary[] {
-  return INITIAL_PROJECTS
+type DbClient = SupabaseClient<Database>
+type ProjectRow = Tables<"projects">
+
+function mapProjectRow(row: ProjectRow): ProjectItem {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    color: row.color,
+    icon: row.icon,
+    sortOrder: row.sort_order,
+    isArchived: row.is_archived,
+  }
+}
+
+export async function fetchProjects(supabase: DbClient): Promise<ProjectItem[]> {
+  const { data, error } = await supabase
+    .from("projects")
+    .select("*")
+    .eq("is_archived", false)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+
+  if (error) {
+    throw error
+  }
+
+  return (data ?? []).map(mapProjectRow)
+}
+
+export async function fetchProjectSummaries(
+  supabase: DbClient
+): Promise<ProjectProgressSummary[]> {
+  const [projects, tasksResult] = await Promise.all([
+    fetchProjects(supabase),
+    supabase
+      .from("tasks")
+      .select("project_id, status")
+      .not("project_id", "is", null),
+  ])
+
+  if (tasksResult.error) {
+    throw tasksResult.error
+  }
+
+  const countsByProject = new Map<
+    string,
+    { total: number; completed: number }
+  >()
+
+  for (const row of tasksResult.data ?? []) {
+    if (!row.project_id) continue
+    const current = countsByProject.get(row.project_id) ?? {
+      total: 0,
+      completed: 0,
+    }
+    current.total += 1
+    if (row.status === "done") {
+      current.completed += 1
+    }
+    countsByProject.set(row.project_id, current)
+  }
+
+  return projects.map((project) => {
+    const counts = countsByProject.get(project.id) ?? {
+      total: 0,
+      completed: 0,
+    }
+    const progress =
+      counts.total === 0
+        ? 0
+        : Math.round((counts.completed / counts.total) * 100)
+
+    return {
+      ...project,
+      progress,
+      completedTasks: counts.completed,
+      totalTasks: counts.total,
+    }
+  })
+}
+
+export async function createProject(
+  supabase: DbClient,
+  input: { name: string; description?: string; color?: string }
+): Promise<ProjectItem> {
+  const trimmedName = input.name.trim()
+  if (!trimmedName) {
+    throw new Error("프로젝트 이름을 입력해 주세요.")
+  }
+
+  const { data, error } = await supabase
+    .from("projects")
+    .insert({
+      name: trimmedName,
+      description: input.description?.trim() ?? "",
+      color: input.color ?? "blue",
+    })
+    .select("*")
+    .single()
+
+  if (error) {
+    throw error
+  }
+
+  return mapProjectRow(data)
+}
+
+export async function updateProject(
+  supabase: DbClient,
+  projectId: string,
+  patch: Partial<{
+    name: string
+    description: string
+    color: string
+    icon: string | null
+    sortOrder: number
+    isArchived: boolean
+  }>
+): Promise<ProjectItem> {
+  const updatePayload: Database["public"]["Tables"]["projects"]["Update"] = {}
+
+  if (patch.name !== undefined) {
+    updatePayload.name = patch.name.trim()
+  }
+  if (patch.description !== undefined) {
+    updatePayload.description = patch.description
+  }
+  if (patch.color !== undefined) {
+    updatePayload.color = patch.color
+  }
+  if (patch.icon !== undefined) {
+    updatePayload.icon = patch.icon
+  }
+  if (patch.sortOrder !== undefined) {
+    updatePayload.sort_order = patch.sortOrder
+  }
+  if (patch.isArchived !== undefined) {
+    updatePayload.is_archived = patch.isArchived
+  }
+
+  const { data, error } = await supabase
+    .from("projects")
+    .update(updatePayload)
+    .eq("id", projectId)
+    .select("*")
+    .single()
+
+  if (error) {
+    throw error
+  }
+
+  return mapProjectRow(data)
+}
+
+export async function deleteProject(
+  supabase: DbClient,
+  projectId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("projects")
+    .delete()
+    .eq("id", projectId)
+
+  if (error) {
+    throw error
+  }
 }

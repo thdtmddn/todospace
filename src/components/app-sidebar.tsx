@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useState, type FormEvent, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
@@ -24,9 +24,19 @@ import {
 } from "lucide-react"
 
 import { requestNewTask } from "@/lib/new-task-request"
+import { createProject } from "@/lib/projects"
+import { createClient } from "@/lib/supabase/client"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,6 +50,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   Sidebar,
   SidebarContent,
@@ -388,6 +400,9 @@ function AccountMenu() {
 
 export function AppSidebar() {
   const [workspace, setWorkspace] = useState<Workspace>(WORKSPACES[0])
+  const [newProjectOpen, setNewProjectOpen] = useState(false)
+  const [newProjectName, setNewProjectName] = useState("")
+  const [isCreatingProject, setIsCreatingProject] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
 
@@ -395,6 +410,27 @@ export function AppSidebar() {
     requestNewTask()
     if (pathname !== "/calendar") {
       router.push("/calendar")
+    }
+  }
+
+  const handleCreateProject = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const trimmed = newProjectName.trim()
+    if (!trimmed || isCreatingProject) return
+
+    setIsCreatingProject(true)
+    try {
+      await createProject(createClient(), { name: trimmed })
+      toast.success("새 프로젝트를 만들었습니다", {
+        description: trimmed,
+      })
+      setNewProjectName("")
+      setNewProjectOpen(false)
+      router.refresh()
+    } catch {
+      toast.error("프로젝트 생성에 실패했습니다")
+    } finally {
+      setIsCreatingProject(false)
     }
   }
 
@@ -440,11 +476,7 @@ export function AppSidebar() {
             variant="outline"
             size="xs"
             className="min-w-0 flex-1"
-            onClick={() =>
-              toast("새 Project", {
-                description: "새 Project 생성 기능이 곧 연결됩니다.",
-              })
-            }
+            onClick={() => setNewProjectOpen(true)}
           >
             새 Project
           </Button>
@@ -452,6 +484,57 @@ export function AppSidebar() {
         <SidebarSeparator className="mx-0" />
         <AccountMenu />
       </SidebarFooter>
+
+      <Dialog
+        open={newProjectOpen}
+        onOpenChange={(open) => {
+          setNewProjectOpen(open)
+          if (!open) {
+            setNewProjectName("")
+          }
+        }}
+      >
+        <DialogContent
+          overlayClassName="bg-black/50 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
+          className="sm:max-w-sm"
+        >
+          <form onSubmit={handleCreateProject} className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>새 프로젝트</DialogTitle>
+              <DialogDescription>
+                할 일을 분류할 프로젝트 이름을 입력해 주세요.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="new-project-name">프로젝트 이름</Label>
+              <Input
+                id="new-project-name"
+                value={newProjectName}
+                onChange={(event) => setNewProjectName(event.target.value)}
+                placeholder="예: 중간고사 대비, 웹 디자인"
+                autoFocus
+                disabled={isCreatingProject}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setNewProjectOpen(false)}
+                disabled={isCreatingProject}
+              >
+                취소
+              </Button>
+              <Button
+                type="submit"
+                disabled={!newProjectName.trim() || isCreatingProject}
+              >
+                생성
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Sidebar>
   )
 }

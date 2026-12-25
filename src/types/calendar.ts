@@ -11,9 +11,22 @@ export interface SubtaskItem {
 
 export interface CalendarTaskData {
   status: TaskStatus
+  projectId?: string | null
   projectName?: string
   description?: string
   subtasks?: SubtaskItem[]
+}
+
+export interface TaskRecord {
+  id: string
+  title: string
+  scheduledDate: string
+  status: TaskStatus
+  projectId: string | null
+  projectName?: string
+  description: string
+  sortOrder: number
+  subtasks: SubtaskItem[]
 }
 
 export const TASK_STATUS_OPTIONS: ReadonlyArray<{

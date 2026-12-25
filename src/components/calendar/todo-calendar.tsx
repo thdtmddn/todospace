@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from "react"
+import { useRouter } from "next/navigation"
 import { addDays, format, isSameDay, startOfDay } from "date-fns"
 import { ko } from "date-fns/locale"
 import { cn } from "cn"
@@ -56,7 +57,11 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   NEW_TASK_DRAFT_ID,
   createDraftCalendarTask,
-  createInitialCalendarTasks,
+  createTaskWithSubtasks,
+  taskRecordToCalendarEvent,
+  updateTaskScheduledDate,
+  updateTaskStatus,
+  updateTaskWithSubtasks,
 } from "@/lib/calendar-tasks"
 import {
   clearNewTaskRequest,
@@ -65,11 +70,14 @@ import {
   subscribeNewTaskRequest,
 } from "@/lib/new-task-request"
 import { countSubtasks } from "@/lib/subtasks"
+import { createClient } from "@/lib/supabase/client"
 import {
   TASK_STATUS_LABEL,
   type CalendarTaskData,
+  type TaskRecord,
   type TaskStatus,
 } from "@/types/calendar"
+import type { ProjectItem } from "@/types/project"
 
 const CALENDAR_I18N: EventCalendarI18nOverrides = {
   labels: {
@@ -152,7 +160,7 @@ function renderTaskTooltip({
   )
 }
 
-function CalendarSkeleton() {
+export function CalendarSkeleton() {
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-5 px-6 py-5">
       <Skeleton className="min-h-0 flex-[3] w-full rounded-xl" />
@@ -161,12 +169,21 @@ function CalendarSkeleton() {
   )
 }
 
-function TodoCalendarInner() {
+interface TodoCalendarProps {
+  initialTasks: TaskRecord[]
+  initialProjects: ProjectItem[]
+}
+
+function TodoCalendarInner({
+  initialTasks,
+  initialProjects,
+}: TodoCalendarProps) {
+  const router = useRouter()
   const [selectedDate, setSelectedDate] = useState<Date>(() =>
     startOfDay(new Date())
   )
   const [events, setEvents] = useState<CalendarEvent<CalendarTaskData>[]>(() =>
-    createInitialCalendarTasks(new Date())
+    initialTasks.map(taskRecordToCalendarEvent)
   )
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
 
@@ -189,7 +206,8 @@ function TodoCalendarInner() {
   )
 
   const handleStatusChange = useCallback(
-    (taskId: string, title: string, nextStatus: TaskStatus) => {
+    async (taskId: string, title: string, nextStatus: TaskStatus) => {
+      const previousEvents = events
       setEvents((current) =>
         current.map((event) =>
           event.id === taskId
@@ -204,11 +222,18 @@ function TodoCalendarInner() {
         )
       )
 
-      toast(`상태를 '${TASK_STATUS_LABEL[nextStatus]}'(으)로 변경했습니다`, {
-        description: title,
-      })
+      try {
+        await updateTaskStatus(createClient(), taskId, nextStatus)
+        toast(`상태를 '${TASK_STATUS_LABEL[nextStatus]}'(으)로 변경했습니다`, {
+          description: title,
+        })
+        router.refresh()
+      } catch {
+        setEvents(previousEvents)
+        toast.error("상태 저장에 실패했습니다")
+      }
     },
-    []
+    [events, router]
   )
 
   const handleSlotClick = useCallback((slot: EventCalendarSlotInfo) => {
@@ -224,49 +249,69 @@ function TodoCalendarInner() {
   )
 
   const handleSaveTaskDetail = useCallback(
-    (payload: TaskDetailSavePayload) => {
+    async (payload: TaskDetailSavePayload) => {
       const nextStart = startOfDay(payload.date)
       const nextEnd = addDays(nextStart, 1)
+      const previousEvents = events
 
       if (payload.id === NEW_TASK_DRAFT_ID) {
         const hasContent =
           payload.title.trim() !== "" || payload.subtasks.length > 0
         if (!hasContent) return
 
+        const newId = crypto.randomUUID()
         const title = payload.title.trim() || "제목 없는 할 일"
-        setEvents((current) => [
-          ...current,
-          {
-            id: crypto.randomUUID(),
-            title,
-            start: nextStart,
-            end: nextEnd,
-            allDay: true,
-            color: "var(--color-blue-500)",
-            data: {
-              status: payload.status,
-              projectName: payload.projectName,
-              description: payload.description,
-              subtasks: payload.subtasks,
-            },
+        const newEvent: CalendarEvent<CalendarTaskData> = {
+          id: newId,
+          title,
+          start: nextStart,
+          end: nextEnd,
+          allDay: true,
+          color: "var(--color-blue-500)",
+          data: {
+            status: payload.status,
+            projectId: payload.projectId,
+            projectName: payload.projectName,
+            description: payload.description,
+            subtasks: payload.subtasks,
           },
-        ])
+        }
+
+        setEvents((current) => [...current, newEvent])
         setSelectedDate(nextStart)
-        toast.success("새 작업을 추가했습니다", { description: title })
+
+        try {
+          await createTaskWithSubtasks(createClient(), {
+            id: newId,
+            title,
+            date: nextStart,
+            status: payload.status,
+            projectId: payload.projectId,
+            description: payload.description,
+            subtasks: payload.subtasks,
+          })
+          toast.success("새 작업을 추가했습니다", { description: title })
+          router.refresh()
+        } catch {
+          setEvents((current) => current.filter((event) => event.id !== newId))
+          toast.error("새 작업 저장에 실패했습니다")
+        }
         return
       }
 
+      const nextTitle = payload.title.trim() || "제목 없는 할 일"
       setEvents((current) =>
         current.map((event) =>
           event.id === payload.id
             ? {
                 ...event,
-                title: payload.title,
+                title: nextTitle,
                 start: nextStart,
                 end: nextEnd,
                 data: {
                   ...event.data,
                   status: payload.status,
+                  projectId: payload.projectId,
                   projectName: payload.projectName,
                   description: payload.description,
                   subtasks: payload.subtasks,
@@ -276,11 +321,27 @@ function TodoCalendarInner() {
         )
       )
       setSelectedDate(nextStart)
-      toast.success("할 일 설정을 저장했습니다", {
-        description: payload.title,
-      })
+
+      try {
+        await updateTaskWithSubtasks(createClient(), {
+          id: payload.id,
+          title: nextTitle,
+          date: nextStart,
+          status: payload.status,
+          projectId: payload.projectId,
+          description: payload.description,
+          subtasks: payload.subtasks,
+        })
+        toast.success("할 일 설정을 저장했습니다", {
+          description: nextTitle,
+        })
+        router.refresh()
+      } catch {
+        setEvents(previousEvents)
+        toast.error("할 일 저장에 실패했습니다")
+      }
     },
-    []
+    [events, router]
   )
 
   const getDayClassName = useCallback(
@@ -345,7 +406,7 @@ function TodoCalendarInner() {
   )
 
   const handleMoveTask = useCallback(
-    (taskId: string, targetDate: Date) => {
+    async (taskId: string, targetDate: Date) => {
       const nextStart = startOfDay(targetDate)
       const nextEnd = addDays(nextStart, 1)
       const targetEvent = events.find((event) => event.id === taskId)
@@ -353,6 +414,8 @@ function TodoCalendarInner() {
         return
       }
 
+      const previousEvents = events
+      const previousSelectedDate = selectedDate
       setEvents((current) =>
         current.map((event) =>
           event.id === taskId
@@ -365,11 +428,20 @@ function TodoCalendarInner() {
         )
       )
       setSelectedDate(nextStart)
-      toast.success("일정을 이동했습니다", {
-        description: `${targetEvent.title} · ${format(nextStart, "M월 d일 (EEE)", { locale: ko })}`,
-      })
+
+      try {
+        await updateTaskScheduledDate(createClient(), taskId, nextStart)
+        toast.success("일정을 이동했습니다", {
+          description: `${targetEvent.title} · ${format(nextStart, "M월 d일 (EEE)", { locale: ko })}`,
+        })
+        router.refresh()
+      } catch {
+        setEvents(previousEvents)
+        setSelectedDate(previousSelectedDate)
+        toast.error("일정 이동 저장에 실패했습니다")
+      }
     },
-    [events]
+    [events, router, selectedDate]
   )
 
   const calendarActions = useMemo(
@@ -533,6 +605,7 @@ function TodoCalendarInner() {
 
       <TaskDetailDialog
         task={dialogTask}
+        projects={initialProjects}
         open={dialogTask !== null}
         onOpenChange={(open) => {
           if (!open) {
@@ -546,10 +619,16 @@ function TodoCalendarInner() {
   )
 }
 
-export function TodoCalendar() {
+export function TodoCalendar({
+  initialTasks,
+  initialProjects,
+}: TodoCalendarProps) {
   return (
     <Suspense fallback={<CalendarSkeleton />}>
-      <TodoCalendarInner />
+      <TodoCalendarInner
+        initialTasks={initialTasks}
+        initialProjects={initialProjects}
+      />
     </Suspense>
   )
 }
