@@ -34,13 +34,22 @@ const noTodayKey = () => ""
 
 function WeekSubtaskTree({
   taskId,
+  day,
   items,
   depth = 1,
+  onSelectDay,
+  onOpenTaskDetail,
   onSubtaskStatusChange,
 }: {
   taskId: string
+  day: Date
   items: SubtaskItem[]
   depth?: number
+  onSelectDay: (
+    day: Date,
+    event: React.MouseEvent<HTMLDivElement>
+  ) => void
+  onOpenTaskDetail: (taskId: string) => void
   onSubtaskStatusChange: (
     taskId: string,
     subtaskId: string,
@@ -55,7 +64,7 @@ function WeekSubtaskTree({
       className={cn(
         "flex min-w-0 flex-col gap-1",
         depth === 1
-          ? "ml-2 border-l border-border/60 pl-2 pt-0.5"
+          ? "ml-2 border-l border-border/60 pl-2"
           : "ml-2 border-l border-border/50 pl-2"
       )}
     >
@@ -63,7 +72,26 @@ function WeekSubtaskTree({
         const isDone = item.status === "done"
         return (
           <div key={item.id} className="flex min-w-0 flex-col gap-1">
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={(event) => {
+                event.stopPropagation()
+                onSelectDay(day, event)
+                onOpenTaskDetail(taskId)
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.target === event.currentTarget &&
+                  (event.key === "Enter" || event.key === " ")
+                ) {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onOpenTaskDetail(taskId)
+                }
+              }}
+              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70"
+            >
               <TaskStatusCheckbox
                 status={item.status}
                 taskTitle={item.title}
@@ -80,7 +108,7 @@ function WeekSubtaskTree({
               <span
                 title={item.title}
                 className={cn(
-                  "min-w-0 flex-1 truncate text-[11px] leading-snug text-foreground/85",
+                  "min-w-0 flex-1 truncate text-[11px] leading-snug font-medium text-foreground/90",
                   isDone && "text-muted-foreground line-through"
                 )}
               >
@@ -90,8 +118,11 @@ function WeekSubtaskTree({
             {item.children.length > 0 ? (
               <WeekSubtaskTree
                 taskId={taskId}
+                day={day}
                 items={item.children}
                 depth={depth + 1}
+                onSelectDay={onSelectDay}
+                onOpenTaskDetail={onOpenTaskDetail}
                 onSubtaskStatusChange={onSubtaskStatusChange}
               />
             ) : null}
@@ -266,44 +297,43 @@ export function TodoWeekView() {
                     const subtaskCounts = countSubtasks(subtasks)
 
                     return (
-                      <div
-                        key={task.id}
-                        role="button"
-                        tabIndex={0}
-                        draggable
-                        onDragStart={(event) => {
-                          event.dataTransfer.setData("text/plain", task.id)
-                          event.dataTransfer.effectAllowed = "move"
-                          setDraggingTaskId(task.id)
-                        }}
-                        onDragEnd={() => {
-                          setDraggingTaskId(null)
-                          setDragOverDayKey(null)
-                        }}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          settings.onSlotClick?.(
-                            { date: day, allDay: true, view: "week" },
-                            event
-                          )
-                          onOpenTaskDetail(task.id)
-                        }}
-                        onKeyDown={(event) => {
-                          if (
-                            event.target === event.currentTarget &&
-                            (event.key === "Enter" || event.key === " ")
-                          ) {
-                            event.preventDefault()
+                      <div key={task.id} className="flex min-w-0 flex-col gap-1">
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          draggable
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData("text/plain", task.id)
+                            event.dataTransfer.effectAllowed = "move"
+                            setDraggingTaskId(task.id)
+                          }}
+                          onDragEnd={() => {
+                            setDraggingTaskId(null)
+                            setDragOverDayKey(null)
+                          }}
+                          onClick={(event) => {
                             event.stopPropagation()
+                            settings.onSlotClick?.(
+                              { date: day, allDay: true, view: "week" },
+                              event
+                            )
                             onOpenTaskDetail(task.id)
-                          }
-                        }}
-                        className={cn(
-                          "flex min-w-0 cursor-grab flex-col gap-1.5 rounded-md bg-background/80 px-1.5 py-1.5 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
-                          draggingTaskId === task.id && "opacity-45"
-                        )}
-                      >
-                        <div className="flex min-w-0 items-center gap-1.5">
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              event.target === event.currentTarget &&
+                              (event.key === "Enter" || event.key === " ")
+                            ) {
+                              event.preventDefault()
+                              event.stopPropagation()
+                              onOpenTaskDetail(task.id)
+                            }
+                          }}
+                          className={cn(
+                            "flex min-w-0 cursor-grab items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1.5 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
+                            draggingTaskId === task.id && "opacity-45"
+                          )}
+                        >
                           <TaskStatusCheckbox
                             status={status}
                             taskTitle={task.title}
@@ -330,7 +360,19 @@ export function TodoWeekView() {
                         {subtasks.length > 0 ? (
                           <WeekSubtaskTree
                             taskId={task.id}
+                            day={day}
                             items={subtasks}
+                            onSelectDay={(selectedDay, event) => {
+                              settings.onSlotClick?.(
+                                {
+                                  date: selectedDay,
+                                  allDay: true,
+                                  view: "week",
+                                },
+                                event
+                              )
+                            }}
+                            onOpenTaskDetail={onOpenTaskDetail}
                             onSubtaskStatusChange={onSubtaskStatusChange}
                           />
                         ) : null}
