@@ -353,3 +353,18 @@ export async function updateTaskScheduledDate(
     throw error
   }
 }
+
+export async function updateSubtaskStatus(
+  supabase: DbClient,
+  subtaskId: string,
+  status: TaskStatus
+): Promise<void> {
+  const { error } = await supabase
+    .from("subtasks")
+    .update({ status })
+    .eq("id", subtaskId)
+
+  if (error) {
+    throw error
+  }
+}

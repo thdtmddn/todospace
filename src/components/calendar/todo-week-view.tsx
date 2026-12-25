@@ -23,10 +23,84 @@ import type {
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { countSubtasks } from "@/lib/subtasks"
-import type { CalendarTaskData } from "@/types/calendar"
+import type {
+  CalendarTaskData,
+  SubtaskItem,
+  TaskStatus,
+} from "@/types/calendar"
 
 const subscribeToClock = () => () => {}
 const noTodayKey = () => ""
+
+function WeekSubtaskTree({
+  taskId,
+  items,
+  depth = 1,
+  onSubtaskStatusChange,
+}: {
+  taskId: string
+  items: SubtaskItem[]
+  depth?: number
+  onSubtaskStatusChange: (
+    taskId: string,
+    subtaskId: string,
+    subtaskTitle: string,
+    nextStatus: TaskStatus
+  ) => void
+}) {
+  if (items.length === 0) return null
+
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-1",
+        depth === 1
+          ? "ml-2 border-l border-border/60 pl-2 pt-0.5"
+          : "ml-2 border-l border-border/50 pl-2"
+      )}
+    >
+      {items.map((item) => {
+        const isDone = item.status === "done"
+        return (
+          <div key={item.id} className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <TaskStatusCheckbox
+                status={item.status}
+                taskTitle={item.title}
+                compact
+                onStatusChange={(nextStatus) =>
+                  onSubtaskStatusChange(
+                    taskId,
+                    item.id,
+                    item.title,
+                    nextStatus
+                  )
+                }
+              />
+              <span
+                title={item.title}
+                className={cn(
+                  "min-w-0 flex-1 truncate text-[11px] leading-snug text-foreground/85",
+                  isDone && "text-muted-foreground line-through"
+                )}
+              >
+                {item.title}
+              </span>
+            </div>
+            {item.children.length > 0 ? (
+              <WeekSubtaskTree
+                taskId={taskId}
+                items={item.children}
+                depth={depth + 1}
+                onSubtaskStatusChange={onSubtaskStatusChange}
+              />
+            ) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 function getEventsForDay(
   events: CalendarEvent<CalendarTaskData>[],
@@ -40,8 +114,12 @@ function getEventsForDay(
 export function TodoWeekView() {
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
-  const { onStatusChange, onOpenTaskDetail, onMoveTask } =
-    useTodoCalendarActions()
+  const {
+    onStatusChange,
+    onSubtaskStatusChange,
+    onOpenTaskDetail,
+    onMoveTask,
+  } = useTodoCalendarActions()
 
   const visibleRange = useEventCalendarSelector<unknown, EventCalendarDateRange>(
     (state) => state.visibleRange,
@@ -184,9 +262,8 @@ export function TodoWeekView() {
                   {dayTasks.map((task) => {
                     const status = task.data?.status ?? "todo"
                     const isDone = status === "done"
-                    const subtaskCounts = countSubtasks(
-                      task.data?.subtasks ?? []
-                    )
+                    const subtasks = task.data?.subtasks ?? []
+                    const subtaskCounts = countSubtasks(subtasks)
 
                     return (
                       <div
@@ -222,30 +299,40 @@ export function TodoWeekView() {
                           }
                         }}
                         className={cn(
-                          "flex min-w-0 cursor-grab items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1.5 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
+                          "flex min-w-0 cursor-grab flex-col gap-1.5 rounded-md bg-background/80 px-1.5 py-1.5 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
                           draggingTaskId === task.id && "opacity-45"
                         )}
                       >
-                        <TaskStatusCheckbox
-                          status={status}
-                          taskTitle={task.title}
-                          compact
-                          onStatusChange={(nextStatus) =>
-                            onStatusChange(task.id, task.title, nextStatus)
-                          }
-                        />
-                        <span
-                          className={cn(
-                            "min-w-0 flex-1 truncate text-xs font-medium",
-                            isDone && "text-muted-foreground line-through"
-                          )}
-                        >
-                          {task.title}
-                        </span>
-                        {subtaskCounts.total > 0 ? (
-                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                            {subtaskCounts.completed}/{subtaskCounts.total}
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <TaskStatusCheckbox
+                            status={status}
+                            taskTitle={task.title}
+                            compact
+                            onStatusChange={(nextStatus) =>
+                              onStatusChange(task.id, task.title, nextStatus)
+                            }
+                          />
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 truncate text-xs font-medium",
+                              isDone && "text-muted-foreground line-through"
+                            )}
+                          >
+                            {task.title}
                           </span>
+                          {subtaskCounts.total > 0 ? (
+                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                              {subtaskCounts.completed}/{subtaskCounts.total}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {subtasks.length > 0 ? (
+                          <WeekSubtaskTree
+                            taskId={task.id}
+                            items={subtasks}
+                            onSubtaskStatusChange={onSubtaskStatusChange}
+                          />
                         ) : null}
                       </div>
                     )

@@ -59,6 +59,7 @@ import {
   createDraftCalendarTask,
   createTaskWithSubtasks,
   taskRecordToCalendarEvent,
+  updateSubtaskStatus,
   updateTaskScheduledDate,
   updateTaskStatus,
   updateTaskWithSubtasks,
@@ -69,7 +70,7 @@ import {
   getNewTaskRequestSnapshot,
   subscribeNewTaskRequest,
 } from "@/lib/new-task-request"
-import { countSubtasks } from "@/lib/subtasks"
+import { countSubtasks, updateSubtask } from "@/lib/subtasks"
 import { createClient } from "@/lib/supabase/client"
 import {
   TASK_STATUS_LABEL,
@@ -444,13 +445,56 @@ function TodoCalendarInner({
     [events, router, selectedDate]
   )
 
+  const handleSubtaskStatusChange = useCallback(
+    async (
+      taskId: string,
+      subtaskId: string,
+      subtaskTitle: string,
+      nextStatus: TaskStatus
+    ) => {
+      const previousEvents = events
+      setEvents((current) =>
+        current.map((event) =>
+          event.id === taskId
+            ? {
+                ...event,
+                data: {
+                  ...event.data,
+                  status: event.data?.status ?? "todo",
+                  subtasks: updateSubtask(
+                    event.data?.subtasks ?? [],
+                    subtaskId,
+                    { status: nextStatus }
+                  ),
+                },
+              }
+            : event
+        )
+      )
+
+      try {
+        await updateSubtaskStatus(createClient(), subtaskId, nextStatus)
+        toast(
+          `하위 작업 상태를 '${TASK_STATUS_LABEL[nextStatus]}'(으)로 변경했습니다`,
+          { description: subtaskTitle }
+        )
+        router.refresh()
+      } catch {
+        setEvents(previousEvents)
+        toast.error("하위 작업 상태 저장에 실패했습니다")
+      }
+    },
+    [events, router]
+  )
+
   const calendarActions = useMemo(
     () => ({
       onStatusChange: handleStatusChange,
+      onSubtaskStatusChange: handleSubtaskStatusChange,
       onOpenTaskDetail: setEditingTaskId,
       onMoveTask: handleMoveTask,
     }),
-    [handleMoveTask, handleStatusChange]
+    [handleMoveTask, handleStatusChange, handleSubtaskStatusChange]
   )
 
   return (

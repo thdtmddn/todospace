@@ -10,6 +10,12 @@ interface TodoCalendarActions {
     title: string,
     nextStatus: TaskStatus
   ) => void
+  onSubtaskStatusChange: (
+    taskId: string,
+    subtaskId: string,
+    subtaskTitle: string,
+    nextStatus: TaskStatus
+  ) => void
   onOpenTaskDetail: (taskId: string) => void
   onMoveTask: (taskId: string, targetDate: Date) => void
 }
