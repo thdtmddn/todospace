@@ -34,7 +34,7 @@ import {
   toZoned,
 } from "@/components/reui/event-calendar/event-calendar-lib"
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
-import { Checkbox } from "@/components/ui/checkbox"
+import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import type { CalendarTaskData } from "@/types/calendar"
 
 /** 1.5x taller than the previous ~84px single-month row height */
@@ -70,7 +70,7 @@ export function TodoMonthView() {
   const instance = useEventCalendar<CalendarTaskData>()
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
-  const { onToggleTask } = useTodoCalendarActions()
+  const { onStatusChange } = useTodoCalendarActions()
 
   const anchorDate = useEventCalendarSelector((state) => state.date)
   const events = useEventCalendarSelector<
@@ -309,7 +309,8 @@ export function TodoMonthView() {
 
                     <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                       {dayTasks.map((task) => {
-                        const completed = task.data?.completed ?? false
+                        const status = task.data?.status ?? "todo"
+                        const isDone = status === "done"
 
                         return (
                           <div
@@ -323,25 +324,18 @@ export function TodoMonthView() {
                             }}
                             className="flex min-w-0 items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border transition-colors hover:bg-accent/70 dark:bg-background/70 dark:hover:bg-accent/70"
                           >
-                            <span
-                              className="flex shrink-0 items-center"
-                              onPointerDown={(event) => event.stopPropagation()}
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              <Checkbox
-                                checked={completed}
-                                onCheckedChange={() =>
-                                  onToggleTask(task.id, task.title, completed)
-                                }
-                                aria-label={`${task.title} 완료 체크`}
-                                className="size-3.5 rounded-[3px] after:-inset-1"
-                              />
-                            </span>
+                            <TaskStatusCheckbox
+                              status={status}
+                              taskTitle={task.title}
+                              compact
+                              onStatusChange={(nextStatus) =>
+                                onStatusChange(task.id, task.title, nextStatus)
+                              }
+                            />
                             <span
                               className={cn(
                                 "truncate text-xs font-medium",
-                                completed &&
-                                  "text-muted-foreground line-through"
+                                isDone && "text-muted-foreground line-through"
                               )}
                             >
                               {task.title}

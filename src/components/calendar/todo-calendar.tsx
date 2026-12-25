@@ -23,8 +23,8 @@ import type {
   EventCalendarOccurrence,
   EventCalendarSlotInfo,
 } from "@/components/reui/event-calendar/event-calendar-types"
+import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { Card, CardContent } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Empty,
   EmptyDescription,
@@ -35,7 +35,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { createInitialCalendarTasks } from "@/lib/calendar-tasks"
-import type { CalendarTaskData } from "@/types/calendar"
+import {
+  TASK_STATUS_LABEL,
+  type CalendarTaskData,
+  type TaskStatus,
+} from "@/types/calendar"
 
 const CALENDAR_I18N: EventCalendarI18nOverrides = {
   labels: {
@@ -89,12 +93,22 @@ const CALENDAR_VIEW_COMPONENTS = {
   week: TodoWeekView,
 }
 
+const STATUS_BADGE_VARIANT: Record<
+  TaskStatus,
+  "outline" | "info-light" | "warning-light" | "success-light"
+> = {
+  todo: "outline",
+  in_progress: "info-light",
+  in_review: "warning-light",
+  done: "success-light",
+}
+
 function renderTaskTooltip({
   occurrence,
 }: {
   occurrence: { event: CalendarEvent<CalendarTaskData> }
 }) {
-  const completed = occurrence.event.data?.completed ?? false
+  const status = occurrence.event.data?.status ?? "todo"
   const projectName = occurrence.event.data?.projectName
 
   return (
@@ -102,7 +116,7 @@ function renderTaskTooltip({
       <span className="font-medium">{occurrence.event.title}</span>
       <span className="text-muted-foreground text-xs">
         {projectName ? `${projectName} · ` : ""}
-        {completed ? "완료" : "진행 중"}
+        {TASK_STATUS_LABEL[status]}
       </span>
     </div>
   )
@@ -125,10 +139,8 @@ function TodoCalendarInner() {
     createInitialCalendarTasks(new Date())
   )
 
-  const handleToggleTask = useCallback(
-    (taskId: string, title: string, currentlyCompleted: boolean) => {
-      const nextCompleted = !currentlyCompleted
-
+  const handleStatusChange = useCallback(
+    (taskId: string, title: string, nextStatus: TaskStatus) => {
       setEvents((current) =>
         current.map((event) =>
           event.id === taskId
@@ -136,19 +148,16 @@ function TodoCalendarInner() {
                 ...event,
                 data: {
                   ...event.data,
-                  completed: nextCompleted,
+                  status: nextStatus,
                 },
               }
             : event
         )
       )
 
-      toast(
-        nextCompleted ? "할 일을 완료했습니다" : "할 일 완료를 취소했습니다",
-        {
-          description: title,
-        }
-      )
+      toast(`상태를 '${TASK_STATUS_LABEL[nextStatus]}'(으)로 변경했습니다`, {
+        description: title,
+      })
     },
     []
   )
@@ -181,38 +190,34 @@ function TodoCalendarInner() {
   }, [events, selectedDate])
 
   const completedCount = useMemo(
-    () => selectedDayTasks.filter((task) => task.data?.completed).length,
+    () =>
+      selectedDayTasks.filter((task) => task.data?.status === "done").length,
     [selectedDayTasks]
   )
 
   const renderTaskCard = useCallback(
     ({ occurrence }: EventCalendarRenderEventProps<CalendarTaskData>) => {
-      const completed = occurrence.event.data?.completed ?? false
+      const status = occurrence.event.data?.status ?? "todo"
+      const isDone = status === "done"
 
       return (
         <span className="flex w-full min-w-0 items-center gap-1.5">
-          <span
-            className="flex shrink-0 items-center"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <Checkbox
-              checked={completed}
-              onCheckedChange={() =>
-                handleToggleTask(
-                  occurrence.event.id,
-                  occurrence.event.title,
-                  completed
-                )
-              }
-              aria-label={`${occurrence.event.title} 완료 체크`}
-              className="size-3.5 rounded-[3px] after:-inset-1"
-            />
-          </span>
+          <TaskStatusCheckbox
+            status={status}
+            taskTitle={occurrence.event.title}
+            compact
+            onStatusChange={(nextStatus) =>
+              handleStatusChange(
+                occurrence.event.id,
+                occurrence.event.title,
+                nextStatus
+              )
+            }
+          />
           <span
             className={cn(
               "truncate text-xs font-medium",
-              completed && "text-muted-foreground line-through"
+              isDone && "text-muted-foreground line-through"
             )}
           >
             {occurrence.event.title}
@@ -220,12 +225,12 @@ function TodoCalendarInner() {
         </span>
       )
     },
-    [handleToggleTask]
+    [handleStatusChange]
   )
 
   const calendarActions = useMemo(
-    () => ({ onToggleTask: handleToggleTask }),
-    [handleToggleTask]
+    () => ({ onStatusChange: handleStatusChange }),
+    [handleStatusChange]
   )
 
   return (
@@ -295,23 +300,24 @@ function TodoCalendarInner() {
           <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
             <div className="flex flex-col gap-2 pb-2">
               {selectedDayTasks.map((task) => {
-                const completed = task.data?.completed ?? false
+                const status = task.data?.status ?? "todo"
+                const isDone = status === "done"
                 return (
                   <Card key={task.id} size="sm">
                     <CardContent>
                       <div className="flex items-center gap-3">
-                        <Checkbox
-                          checked={completed}
-                          onCheckedChange={() =>
-                            handleToggleTask(task.id, task.title, completed)
+                        <TaskStatusCheckbox
+                          status={status}
+                          taskTitle={task.title}
+                          onStatusChange={(nextStatus) =>
+                            handleStatusChange(task.id, task.title, nextStatus)
                           }
-                          aria-label={`${task.title} 완료 체크`}
                         />
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <span
                             className={cn(
                               "truncate text-sm font-medium text-foreground",
-                              completed && "text-muted-foreground line-through"
+                              isDone && "text-muted-foreground line-through"
                             )}
                           >
                             {task.title}
@@ -322,10 +328,8 @@ function TodoCalendarInner() {
                             </span>
                           ) : null}
                         </div>
-                        <Badge
-                          variant={completed ? "success-light" : "outline"}
-                        >
-                          {completed ? "완료" : "진행 중"}
+                        <Badge variant={STATUS_BADGE_VARIANT[status]}>
+                          {TASK_STATUS_LABEL[status]}
                         </Badge>
                       </div>
                     </CardContent>

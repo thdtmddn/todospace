@@ -17,7 +17,7 @@ export function createInitialCalendarTasks(
       allDay: true,
       color: "var(--color-blue-500)",
       data: {
-        completed: false,
+        status: "todo",
         projectName: "TodoSpace 웹 디자인",
       },
     },

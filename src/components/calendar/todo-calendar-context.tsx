@@ -2,11 +2,13 @@
 
 import { createContext, useContext } from "react"
 
+import type { TaskStatus } from "@/types/calendar"
+
 interface TodoCalendarActions {
-  onToggleTask: (
+  onStatusChange: (
     taskId: string,
     title: string,
-    currentlyCompleted: boolean
+    nextStatus: TaskStatus
   ) => void
 }
 
