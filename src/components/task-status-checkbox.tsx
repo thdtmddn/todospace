@@ -33,11 +33,11 @@ function TaskStatusGlyph({
         compact ? "size-3.5 rounded-[3px]" : "size-4 rounded-[4px]",
         status === "todo" && "border-input bg-transparent dark:bg-input/30",
         status === "in_progress" &&
-          "border-[#93c5fd]/45 bg-[#93c5fd]/25 text-[#93c5fd]",
+          "border-[#93c5fd]/45 bg-[#93c5fd]/25 text-[#93c5fd]! [&>svg]:text-[#93c5fd]!",
         status === "in_review" &&
-          "border-[#7ee068]/45 bg-[#7ee068]/25 text-[#7ee068]",
+          "border-[#7ee068]/45 bg-[#7ee068]/25 text-[#7ee068]! [&>svg]:text-[#7ee068]!",
         status === "done" &&
-          "border-primary bg-primary text-primary-foreground"
+          "border-primary bg-primary text-primary-foreground! [&>svg]:text-primary-foreground!"
       )}
     >
       {status === "done" ? <CheckIcon className={iconClass} /> : null}
