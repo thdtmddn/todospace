@@ -107,7 +107,7 @@ function renderTaskTooltip({
 
 function CalendarSkeleton() {
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-5 px-6 py-5">
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-5 px-6 py-5">
       <Skeleton className="min-h-0 flex-[3] w-full rounded-xl" />
       <Skeleton className="min-h-0 flex-[2] w-full rounded-xl" />
     </div>
@@ -222,7 +222,7 @@ function TodoCalendarInner() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden bg-background px-6 py-5">
-      <Card className="mx-auto flex min-h-0 w-full max-w-5xl flex-[3] flex-col overflow-hidden bg-card/90 py-0 shadow-xl backdrop-blur-md">
+      <Card className="flex min-h-0 w-full flex-[3] flex-col overflow-hidden bg-card/90 py-0 shadow-xl backdrop-blur-md">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           <EventCalendar<CalendarTaskData>
             events={events}
@@ -251,7 +251,7 @@ function TodoCalendarInner() {
 
       <section
         aria-label="선택한 날짜의 할 일"
-        className="mx-auto flex min-h-0 w-full max-w-5xl flex-[2] flex-col gap-3 overflow-hidden"
+        className="flex min-h-0 w-full flex-[2] flex-col gap-3 overflow-hidden"
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-1">
           <div className="flex min-w-0 items-center gap-2">
