@@ -7,6 +7,8 @@ import { cn } from "cn"
 import { CalendarCheck2Icon } from "lucide-react"
 import { toast } from "sonner"
 
+import { TodoCalendarActionsProvider } from "@/components/calendar/todo-calendar-context"
+import { TodoMonthView } from "@/components/calendar/todo-month-view"
 import { TodoWeekView } from "@/components/calendar/todo-week-view"
 import { Badge } from "@/components/reui/badge"
 import {
@@ -83,6 +85,7 @@ const CALENDAR_STYLE = {
 } as CSSProperties
 
 const CALENDAR_VIEW_COMPONENTS = {
+  month: TodoMonthView,
   week: TodoWeekView,
 }
 
@@ -220,32 +223,39 @@ function TodoCalendarInner() {
     [handleToggleTask]
   )
 
+  const calendarActions = useMemo(
+    () => ({ onToggleTask: handleToggleTask }),
+    [handleToggleTask]
+  )
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden bg-background px-6 py-5">
       <Card className="flex min-h-0 w-full flex-[3] flex-col overflow-hidden bg-card/90 py-0 shadow-xl backdrop-blur-md">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-          <EventCalendar<CalendarTaskData>
-            events={events}
-            onEventsChange={setEvents}
-            defaultView="month"
-            views={["month", "week"]}
-            locale={ko}
-            i18n={CALENDAR_I18N}
-            scrollMode="contained"
-            renderEvent={renderTaskCard}
-            renderEventTooltip={renderTaskTooltip}
-            eventTooltip={{ side: "top" }}
-            classNames={CALENDAR_CLASS_NAMES}
-            dayClassName={getDayClassName}
-            onSlotClick={handleSlotClick}
-            onEventClick={handleEventClick}
-            interactions={{ drag: true, resize: false, selectSlot: false }}
-            style={CALENDAR_STYLE}
-            className="min-h-0 flex-1 w-full"
-          >
-            <EventCalendarNav />
-            <EventCalendarContent components={CALENDAR_VIEW_COMPONENTS} />
-          </EventCalendar>
+          <TodoCalendarActionsProvider value={calendarActions}>
+            <EventCalendar<CalendarTaskData>
+              events={events}
+              onEventsChange={setEvents}
+              defaultView="month"
+              views={["month", "week"]}
+              locale={ko}
+              i18n={CALENDAR_I18N}
+              scrollMode="contained"
+              renderEvent={renderTaskCard}
+              renderEventTooltip={renderTaskTooltip}
+              eventTooltip={{ side: "top" }}
+              classNames={CALENDAR_CLASS_NAMES}
+              dayClassName={getDayClassName}
+              onSlotClick={handleSlotClick}
+              onEventClick={handleEventClick}
+              interactions={{ drag: true, resize: false, selectSlot: false }}
+              style={CALENDAR_STYLE}
+              className="min-h-0 flex-1 w-full"
+            >
+              <EventCalendarNav />
+              <EventCalendarContent components={CALENDAR_VIEW_COMPONENTS} />
+            </EventCalendar>
+          </TodoCalendarActionsProvider>
         </CardContent>
       </Card>
 

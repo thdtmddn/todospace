@@ -1,0 +1,362 @@
+"use client"
+
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
+import {
+  addDays,
+  addWeeks,
+  differenceInCalendarWeeks,
+  format,
+  getDate,
+  getMonth,
+  isSameMonth,
+  startOfDay,
+  startOfWeek,
+} from "date-fns"
+import { cn } from "cn"
+
+import { useTodoCalendarActions } from "@/components/calendar/todo-calendar-context"
+import {
+  useEventCalendar,
+  useEventCalendarSelector,
+  useEventCalendarSettings,
+  useEventCalendarViewConfig,
+} from "@/components/reui/event-calendar/event-calendar"
+import {
+  getDayKey,
+  toZoned,
+} from "@/components/reui/event-calendar/event-calendar-lib"
+import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
+import { Checkbox } from "@/components/ui/checkbox"
+import type { CalendarTaskData } from "@/types/calendar"
+
+/** 1.5x taller than the previous ~84px single-month row height */
+const WEEK_ROW_HEIGHT = 128
+const INITIAL_WEEKS_BEFORE = 12
+const INITIAL_WEEKS_AFTER = 24
+const EXTEND_WEEKS_CHUNK = 12
+const SCROLL_EDGE_ROWS = 4
+
+const subscribeToClock = () => () => {}
+const noTodayKey = () => ""
+const useIsoLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect
+
+function buildWeekStarts(startWeek: Date, weekCount: number): Date[] {
+  const rows: Date[] = []
+  for (let i = 0; i < weekCount; i++) {
+    rows.push(addWeeks(startWeek, i))
+  }
+  return rows
+}
+
+function getEventsForDay(
+  events: CalendarEvent<CalendarTaskData>[],
+  day: Date
+): CalendarEvent<CalendarTaskData>[] {
+  const dayStart = startOfDay(day)
+  const dayEnd = addDays(dayStart, 1)
+  return events.filter((event) => event.start < dayEnd && event.end > dayStart)
+}
+
+export function TodoMonthView() {
+  const instance = useEventCalendar<CalendarTaskData>()
+  const settings = useEventCalendarSettings()
+  const viewConfig = useEventCalendarViewConfig()
+  const { onToggleTask } = useTodoCalendarActions()
+
+  const anchorDate = useEventCalendarSelector((state) => state.date)
+  const events = useEventCalendarSelector<
+    CalendarTaskData,
+    CalendarEvent<CalendarTaskData>[]
+  >((state) => state.events)
+
+  const todayKey = useSyncExternalStore(
+    subscribeToClock,
+    () => getDayKey(new Date(), settings.timeZone),
+    noTodayKey
+  )
+
+  const weekStartsOn = settings.weekStartsOn
+
+  const [range, setRange] = useState(() => {
+    const baseWeek = startOfWeek(startOfDay(anchorDate), { weekStartsOn })
+    return {
+      startWeek: addWeeks(baseWeek, -INITIAL_WEEKS_BEFORE),
+      weekCount: INITIAL_WEEKS_BEFORE + INITIAL_WEEKS_AFTER + 1,
+    }
+  })
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null)
+  const pendingPrependShiftRef = useRef(0)
+  const didInitialScrollRef = useRef(false)
+  const lastScrollSyncedAnchorRef = useRef<number | null>(null)
+
+  const weeks = useMemo(
+    () => buildWeekStarts(range.startWeek, range.weekCount),
+    [range.startWeek, range.weekCount]
+  )
+
+  const headerDays = useMemo(() => {
+    const base = weeks[0] ?? startOfWeek(startOfDay(anchorDate), { weekStartsOn })
+    return Array.from({ length: 7 }, (_, i) => addDays(base, i))
+  }, [weeks, anchorDate, weekStartsOn])
+
+  // Preserve visual scroll position when prepending earlier weeks
+  useIsoLayoutEffect(() => {
+    if (pendingPrependShiftRef.current === 0) return
+    const el = scrollContainerRef.current
+    if (el) {
+      el.scrollTop += pendingPrependShiftRef.current
+    }
+    pendingPrependShiftRef.current = 0
+  }, [range.startWeek])
+
+  // Initial scroll to the current week (centered nicely near top)
+  useIsoLayoutEffect(() => {
+    if (didInitialScrollRef.current) return
+    const el = scrollContainerRef.current
+    if (!el) return
+    const targetWeek = startOfWeek(startOfDay(anchorDate), { weekStartsOn })
+    const rowIndex = differenceInCalendarWeeks(targetWeek, range.startWeek, {
+      weekStartsOn,
+    })
+    if (rowIndex >= 0) {
+      el.scrollTop = Math.max(0, (rowIndex - 1) * WEEK_ROW_HEIGHT)
+      didInitialScrollRef.current = true
+    }
+  }, [anchorDate, range.startWeek, weekStartsOn])
+
+  // Scroll smoothly when user clicks Today / Prev / Next in EventCalendarNav
+  useEffect(() => {
+    if (!didInitialScrollRef.current) return
+    if (
+      lastScrollSyncedAnchorRef.current !== null &&
+      isSameMonth(
+        new Date(lastScrollSyncedAnchorRef.current),
+        anchorDate
+      )
+    ) {
+      return
+    }
+
+    const targetWeek = startOfWeek(startOfDay(anchorDate), { weekStartsOn })
+    const rowIndex = differenceInCalendarWeeks(targetWeek, range.startWeek, {
+      weekStartsOn,
+    })
+
+    if (rowIndex < 2 || rowIndex > range.weekCount - 4) {
+      const nextStart = addWeeks(targetWeek, -INITIAL_WEEKS_BEFORE)
+      const frameId = requestAnimationFrame(() => {
+        setRange({
+          startWeek: nextStart,
+          weekCount: INITIAL_WEEKS_BEFORE + INITIAL_WEEKS_AFTER + 1,
+        })
+        requestAnimationFrame(() => {
+          const el = scrollContainerRef.current
+          if (el) {
+            el.scrollTop = Math.max(
+              0,
+              (INITIAL_WEEKS_BEFORE - 1) * WEEK_ROW_HEIGHT
+            )
+          }
+        })
+      })
+      return () => cancelAnimationFrame(frameId)
+    }
+
+    const el = scrollContainerRef.current
+    if (el) {
+      el.scrollTo({
+        top: Math.max(0, (rowIndex - 1) * WEEK_ROW_HEIGHT),
+        behavior: "smooth",
+      })
+    }
+  }, [anchorDate, range.startWeek, range.weekCount, weekStartsOn])
+
+  const handleScroll = useCallback(() => {
+    const el = scrollContainerRef.current
+    if (!el) return
+
+    const { scrollTop, clientHeight, scrollHeight } = el
+
+    // Extend upward when scrolling near top edge
+    if (scrollTop < SCROLL_EDGE_ROWS * WEEK_ROW_HEIGHT) {
+      pendingPrependShiftRef.current += EXTEND_WEEKS_CHUNK * WEEK_ROW_HEIGHT
+      setRange((prev) => ({
+        startWeek: addWeeks(prev.startWeek, -EXTEND_WEEKS_CHUNK),
+        weekCount: prev.weekCount + EXTEND_WEEKS_CHUNK,
+      }))
+      return
+    }
+
+    // Extend downward when scrolling near bottom edge
+    if (scrollHeight - (scrollTop + clientHeight) < SCROLL_EDGE_ROWS * WEEK_ROW_HEIGHT) {
+      setRange((prev) => ({
+        ...prev,
+        weekCount: prev.weekCount + EXTEND_WEEKS_CHUNK,
+      }))
+    }
+
+    // Sync header month label seamlessly with the visible middle row
+    const focalRow = Math.floor((scrollTop + clientHeight * 0.35) / WEEK_ROW_HEIGHT)
+    const clampedRow = Math.max(0, Math.min(weeks.length - 1, focalRow))
+    const focalWeekStart = weeks[clampedRow]
+    if (!focalWeekStart) return
+
+    // Pick mid-week (Wednesday) to represent the dominant month of that row
+    const representativeDay = addDays(focalWeekStart, 3)
+    if (!isSameMonth(representativeDay, anchorDate)) {
+      lastScrollSyncedAnchorRef.current = representativeDay.getTime()
+      instance.api.goTo(representativeDay)
+    }
+  }, [anchorDate, instance.api, weeks])
+
+  return (
+    <div
+      role="grid"
+      aria-label="연속 월간 할 일 캘린더"
+      data-slot="todo-continuous-month-view"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border/60"
+    >
+      <div
+        role="row"
+        className="grid shrink-0 grid-cols-7 border-b border-border/60 bg-card/95"
+      >
+        {headerDays.map((day) => (
+          <div
+            key={day.getTime()}
+            role="columnheader"
+            className="truncate px-2.5 py-1.5 text-xs font-medium text-muted-foreground"
+          >
+            {format(toZoned(day, settings.timeZone), "EEE", {
+              locale: settings.locale,
+            })}
+          </div>
+        ))}
+      </div>
+
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      >
+        {weeks.map((weekStart) => {
+          const days = Array.from({ length: 7 }, (_, i) =>
+            addDays(weekStart, i)
+          )
+
+          return (
+            <div
+              key={weekStart.getTime()}
+              role="row"
+              className="grid h-32 grid-cols-7 border-b border-border/60"
+            >
+              {days.map((day, colIndex) => {
+                const zoned = toZoned(day, settings.timeZone)
+                const dayKey = getDayKey(day, settings.timeZone)
+                const isToday = dayKey === todayKey
+                const isFirstOfMonth = getDate(zoned) === 1
+                const isAlternateMonth = getMonth(zoned) % 2 === 1
+                const dayTasks = getEventsForDay(events, day)
+
+                return (
+                  <div
+                    key={day.getTime()}
+                    role="gridcell"
+                    data-slot="todo-month-cell"
+                    data-today={isToday || undefined}
+                    onClick={(event) => {
+                      settings.onSlotClick?.(
+                        { date: day, allDay: true, view: "month" },
+                        event
+                      )
+                    }}
+                    className={cn(
+                      "flex min-h-0 min-w-0 cursor-pointer flex-col gap-1 overflow-hidden p-1.5 transition-colors hover:bg-accent/25",
+                      colIndex < 6 && "border-e border-border/60",
+                      isAlternateMonth && "bg-muted/15",
+                      isToday && "bg-primary/5",
+                      viewConfig.dayClassName?.(day)
+                    )}
+                  >
+                    <div className="flex shrink-0 items-center gap-1 px-0.5">
+                      {isFirstOfMonth ? (
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {format(zoned, "M월", { locale: settings.locale })}
+                        </span>
+                      ) : null}
+                      <span
+                        className={cn(
+                          "flex size-5 items-center justify-center rounded-full text-xs tabular-nums",
+                          isToday
+                            ? "bg-primary text-primary-foreground font-light"
+                            : isFirstOfMonth
+                              ? "font-medium text-foreground"
+                              : "text-foreground/85"
+                        )}
+                      >
+                        {format(zoned, "d", { locale: settings.locale })}
+                      </span>
+                    </div>
+
+                    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+                      {dayTasks.map((task) => {
+                        const completed = task.data?.completed ?? false
+
+                        return (
+                          <div
+                            key={task.id}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              settings.onSlotClick?.(
+                                { date: day, allDay: true, view: "month" },
+                                event
+                              )
+                            }}
+                            className="flex min-w-0 items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border transition-colors hover:bg-accent/70 dark:bg-background/70 dark:hover:bg-accent/70"
+                          >
+                            <span
+                              className="flex shrink-0 items-center"
+                              onPointerDown={(event) => event.stopPropagation()}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <Checkbox
+                                checked={completed}
+                                onCheckedChange={() =>
+                                  onToggleTask(task.id, task.title, completed)
+                                }
+                                aria-label={`${task.title} 완료 체크`}
+                                className="size-3.5 rounded-[3px] after:-inset-1"
+                              />
+                            </span>
+                            <span
+                              className={cn(
+                                "truncate text-xs font-medium",
+                                completed &&
+                                  "text-muted-foreground line-through"
+                              )}
+                            >
+                              {task.title}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
