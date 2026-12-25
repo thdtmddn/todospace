@@ -408,7 +408,10 @@ function TodoCalendarInner() {
               <EventCalendarNav>
                 <TooltipProvider delay={600} closeDelay={0} timeout={300}>
                   <EventCalendarNavToday />
-                  <CalendarViewToggle className="mx-1" />
+                  <CalendarViewToggle
+                    selectedDate={selectedDate}
+                    className="mx-1"
+                  />
                   <div className="flex items-center">
                     <EventCalendarNavPrev />
                     <EventCalendarNavNext />

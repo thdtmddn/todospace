@@ -3,7 +3,10 @@
 import { useCallback, type KeyboardEvent } from "react"
 import { cn } from "cn"
 
-import { useEventCalendarView } from "@/components/reui/event-calendar/event-calendar"
+import {
+  useEventCalendarNavigation,
+  useEventCalendarView,
+} from "@/components/reui/event-calendar/event-calendar"
 
 type CalendarToggleView = "month" | "week"
 
@@ -12,18 +15,35 @@ const VIEW_OPTIONS: { value: CalendarToggleView; label: string }[] = [
   { value: "week", label: "주간" },
 ]
 
-export function CalendarViewToggle({ className }: { className?: string }) {
+export function CalendarViewToggle({
+  selectedDate,
+  className,
+}: {
+  selectedDate?: Date
+  className?: string
+}) {
   const { view, setView } = useEventCalendarView()
+  const { goTo } = useEventCalendarNavigation()
   const activeView: CalendarToggleView = view === "week" ? "week" : "month"
+
+  const handleSelectView = useCallback(
+    (nextView: CalendarToggleView) => {
+      if (nextView === "week" && selectedDate) {
+        goTo(selectedDate)
+      }
+      setView(nextView)
+    },
+    [goTo, selectedDate, setView]
+  )
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, current: CalendarToggleView) => {
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault()
-        setView(current === "month" ? "week" : "month")
+        handleSelectView(current === "month" ? "week" : "month")
       }
     },
-    [setView]
+    [handleSelectView]
   )
 
   return (
@@ -53,7 +73,7 @@ export function CalendarViewToggle({ className }: { className?: string }) {
             role="tab"
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
-            onClick={() => setView(option.value)}
+            onClick={() => handleSelectView(option.value)}
             onKeyDown={(event) => handleKeyDown(event, option.value)}
             className={cn(
               "relative z-10 flex h-full cursor-pointer items-center justify-center rounded-[8px] text-xs font-medium whitespace-nowrap transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
