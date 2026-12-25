@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "cn"
-import { CheckIcon } from "lucide-react"
+import { CheckIcon, MinusIcon } from "lucide-react"
 
 import {
   DropdownMenu,
@@ -23,7 +23,7 @@ function TaskStatusGlyph({
   status: TaskStatus
   compact?: boolean
 }) {
-  const showCheck = status !== "todo"
+  const iconClass = cn(compact ? "size-2.5" : "size-3", "stroke-[2.5]")
 
   return (
     <span
@@ -33,17 +33,16 @@ function TaskStatusGlyph({
         compact ? "size-3.5 rounded-[3px]" : "size-4 rounded-[4px]",
         status === "todo" && "border-input bg-transparent dark:bg-input/30",
         status === "in_progress" &&
-          "border-[#93c5fd] bg-[#93c5fd] text-slate-950 dark:border-[#93c5fd]/90 dark:bg-[#93c5fd]/90 dark:text-slate-950",
+          "border-[#93c5fd]/45 bg-[#93c5fd]/25 text-[#93c5fd]",
         status === "in_review" &&
-          "border-[#7ee068] bg-[#7ee068] text-emerald-950 dark:border-[#7ee068]/90 dark:bg-[#7ee068]/90 dark:text-emerald-950",
+          "border-[#7ee068]/45 bg-[#7ee068]/25 text-[#7ee068]",
         status === "done" &&
           "border-primary bg-primary text-primary-foreground"
       )}
     >
-      {showCheck ? (
-        <CheckIcon
-          className={cn(compact ? "size-2.5" : "size-3", "stroke-[2.5]")}
-        />
+      {status === "done" ? <CheckIcon className={iconClass} /> : null}
+      {status === "in_progress" || status === "in_review" ? (
+        <MinusIcon className={iconClass} />
       ) : null}
     </span>
   )
