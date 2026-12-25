@@ -19,6 +19,8 @@ export function createInitialCalendarTasks(
       data: {
         status: "todo",
         projectName: "TodoSpace 웹 디자인",
+        description: "",
+        subtasks: [],
       },
     },
   ]

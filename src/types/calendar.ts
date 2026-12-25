@@ -1,8 +1,19 @@
 export type TaskStatus = "todo" | "in_progress" | "in_review" | "done"
 
+export const MAX_SUBTASK_DEPTH = 5
+
+export interface SubtaskItem {
+  id: string
+  title: string
+  status: TaskStatus
+  children: SubtaskItem[]
+}
+
 export interface CalendarTaskData {
   status: TaskStatus
   projectName?: string
+  description?: string
+  subtasks?: SubtaskItem[]
 }
 
 export const TASK_STATUS_OPTIONS: ReadonlyArray<{

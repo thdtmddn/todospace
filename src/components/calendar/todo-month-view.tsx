@@ -35,6 +35,7 @@ import {
 } from "@/components/reui/event-calendar/event-calendar-lib"
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
+import { countSubtasks } from "@/lib/subtasks"
 import type { CalendarTaskData } from "@/types/calendar"
 
 /** 1.5x taller than the previous ~84px single-month row height */
@@ -70,7 +71,7 @@ export function TodoMonthView() {
   const instance = useEventCalendar<CalendarTaskData>()
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
-  const { onStatusChange } = useTodoCalendarActions()
+  const { onStatusChange, onOpenTaskDetail } = useTodoCalendarActions()
 
   const anchorDate = useEventCalendarSelector((state) => state.date)
   const events = useEventCalendarSelector<
@@ -311,18 +312,34 @@ export function TodoMonthView() {
                       {dayTasks.map((task) => {
                         const status = task.data?.status ?? "todo"
                         const isDone = status === "done"
+                        const subtaskCounts = countSubtasks(
+                          task.data?.subtasks ?? []
+                        )
 
                         return (
                           <div
                             key={task.id}
+                            role="button"
+                            tabIndex={0}
                             onClick={(event) => {
                               event.stopPropagation()
                               settings.onSlotClick?.(
                                 { date: day, allDay: true, view: "month" },
                                 event
                               )
+                              onOpenTaskDetail(task.id)
                             }}
-                            className="flex min-w-0 items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border transition-colors hover:bg-accent/70 dark:bg-background/70 dark:hover:bg-accent/70"
+                            onKeyDown={(event) => {
+                              if (
+                                event.target === event.currentTarget &&
+                                (event.key === "Enter" || event.key === " ")
+                              ) {
+                                event.preventDefault()
+                                event.stopPropagation()
+                                onOpenTaskDetail(task.id)
+                              }
+                            }}
+                            className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70"
                           >
                             <TaskStatusCheckbox
                               status={status}
@@ -334,12 +351,17 @@ export function TodoMonthView() {
                             />
                             <span
                               className={cn(
-                                "truncate text-xs font-medium",
+                                "min-w-0 flex-1 truncate text-xs font-medium",
                                 isDone && "text-muted-foreground line-through"
                               )}
                             >
                               {task.title}
                             </span>
+                            {subtaskCounts.total > 0 ? (
+                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                {subtaskCounts.completed}/{subtaskCounts.total}
+                              </span>
+                            ) : null}
                           </div>
                         )
                       })}

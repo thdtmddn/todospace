@@ -23,6 +23,10 @@ import type {
   EventCalendarOccurrence,
   EventCalendarSlotInfo,
 } from "@/components/reui/event-calendar/event-calendar-types"
+import {
+  TaskDetailDialog,
+  type TaskDetailSavePayload,
+} from "@/components/task-detail-dialog"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -35,6 +39,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { createInitialCalendarTasks } from "@/lib/calendar-tasks"
+import { countSubtasks } from "@/lib/subtasks"
 import {
   TASK_STATUS_LABEL,
   type CalendarTaskData,
@@ -138,6 +143,12 @@ function TodoCalendarInner() {
   const [events, setEvents] = useState<CalendarEvent<CalendarTaskData>[]>(() =>
     createInitialCalendarTasks(new Date())
   )
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+
+  const editingTask = useMemo(
+    () => events.find((event) => event.id === editingTaskId) ?? null,
+    [events, editingTaskId]
+  )
 
   const handleStatusChange = useCallback(
     (taskId: string, title: string, nextStatus: TaskStatus) => {
@@ -169,6 +180,39 @@ function TodoCalendarInner() {
   const handleEventClick = useCallback(
     (occurrence: EventCalendarOccurrence<CalendarTaskData>) => {
       setSelectedDate(startOfDay(occurrence.start))
+      setEditingTaskId(occurrence.event.id)
+    },
+    []
+  )
+
+  const handleSaveTaskDetail = useCallback(
+    (payload: TaskDetailSavePayload) => {
+      const nextStart = startOfDay(payload.date)
+      const nextEnd = addDays(nextStart, 1)
+
+      setEvents((current) =>
+        current.map((event) =>
+          event.id === payload.id
+            ? {
+                ...event,
+                title: payload.title,
+                start: nextStart,
+                end: nextEnd,
+                data: {
+                  ...event.data,
+                  status: payload.status,
+                  projectName: payload.projectName,
+                  description: payload.description,
+                  subtasks: payload.subtasks,
+                },
+              }
+            : event
+        )
+      )
+      setSelectedDate(nextStart)
+      toast.success("할 일 설정을 저장했습니다", {
+        description: payload.title,
+      })
     },
     []
   )
@@ -199,6 +243,7 @@ function TodoCalendarInner() {
     ({ occurrence }: EventCalendarRenderEventProps<CalendarTaskData>) => {
       const status = occurrence.event.data?.status ?? "todo"
       const isDone = status === "done"
+      const subtaskCounts = countSubtasks(occurrence.event.data?.subtasks ?? [])
 
       return (
         <span className="flex w-full min-w-0 items-center gap-1.5">
@@ -216,12 +261,17 @@ function TodoCalendarInner() {
           />
           <span
             className={cn(
-              "truncate text-xs font-medium",
+              "min-w-0 flex-1 truncate text-xs font-medium",
               isDone && "text-muted-foreground line-through"
             )}
           >
             {occurrence.event.title}
           </span>
+          {subtaskCounts.total > 0 ? (
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {subtaskCounts.completed}/{subtaskCounts.total}
+            </span>
+          ) : null}
         </span>
       )
     },
@@ -229,7 +279,10 @@ function TodoCalendarInner() {
   )
 
   const calendarActions = useMemo(
-    () => ({ onStatusChange: handleStatusChange }),
+    () => ({
+      onStatusChange: handleStatusChange,
+      onOpenTaskDetail: setEditingTaskId,
+    }),
     [handleStatusChange]
   )
 
@@ -302,8 +355,35 @@ function TodoCalendarInner() {
               {selectedDayTasks.map((task) => {
                 const status = task.data?.status ?? "todo"
                 const isDone = status === "done"
+                const subtaskCounts = countSubtasks(task.data?.subtasks ?? [])
+                const metaParts: string[] = []
+                if (task.data?.projectName) {
+                  metaParts.push(task.data.projectName)
+                }
+                if (subtaskCounts.total > 0) {
+                  metaParts.push(
+                    `하위 작업 ${subtaskCounts.completed}/${subtaskCounts.total}`
+                  )
+                }
+
                 return (
-                  <Card key={task.id} size="sm">
+                  <Card
+                    key={task.id}
+                    size="sm"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setEditingTaskId(task.id)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.target === event.currentTarget &&
+                        (event.key === "Enter" || event.key === " ")
+                      ) {
+                        event.preventDefault()
+                        setEditingTaskId(task.id)
+                      }
+                    }}
+                    className="cursor-pointer outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
                     <CardContent>
                       <div className="flex items-center gap-3">
                         <TaskStatusCheckbox
@@ -322,9 +402,9 @@ function TodoCalendarInner() {
                           >
                             {task.title}
                           </span>
-                          {task.data?.projectName ? (
+                          {metaParts.length > 0 ? (
                             <span className="truncate text-xs text-muted-foreground">
-                              {task.data.projectName}
+                              {metaParts.join(" · ")}
                             </span>
                           ) : null}
                         </div>
@@ -340,6 +420,15 @@ function TodoCalendarInner() {
           </ScrollArea>
         )}
       </section>
+
+      <TaskDetailDialog
+        task={editingTask}
+        open={editingTask !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingTaskId(null)
+        }}
+        onSave={handleSaveTaskDetail}
+      />
     </div>
   )
 }

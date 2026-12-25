@@ -10,6 +10,7 @@ interface TodoCalendarActions {
     title: string,
     nextStatus: TaskStatus
   ) => void
+  onOpenTaskDetail: (taskId: string) => void
 }
 
 const TodoCalendarActionsContext = createContext<TodoCalendarActions | null>(
