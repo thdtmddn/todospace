@@ -55,7 +55,7 @@ function TodoWeekDayColumn({
         viewConfig.dayClassName?.(day)
       )}
     >
-      <ScrollArea className="min-h-0 flex-1 overflow-hidden">
+      <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
         <div className="flex flex-col gap-1.5 p-1.5">
           {daySegments.map((segment) => (
             <EventCalendarEvent

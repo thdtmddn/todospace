@@ -292,8 +292,8 @@ function TodoCalendarInner() {
             </Empty>
           </div>
         ) : (
-          <ScrollArea className="min-h-0 flex-1 overflow-hidden">
-            <div className="flex flex-col gap-2 pr-3 pb-2">
+          <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
+            <div className="flex flex-col gap-2 pb-2">
               {selectedDayTasks.map((task) => {
                 const completed = task.data?.completed ?? false
                 return (
