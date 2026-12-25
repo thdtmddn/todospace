@@ -101,6 +101,8 @@ export function TodoMonthView() {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const pendingPrependShiftRef = useRef(0)
   const didInitialScrollRef = useRef(false)
+  const suppressScrollSyncRef = useRef(true)
+  const prevAnchorTimeRef = useRef<number>(anchorDate.getTime())
   const lastScrollSyncedAnchorRef = useRef<number | null>(null)
 
   const weeks = useMemo(
@@ -132,15 +134,37 @@ export function TodoMonthView() {
     const rowIndex = differenceInCalendarWeeks(targetWeek, range.startWeek, {
       weekStartsOn,
     })
-    if (rowIndex >= 0) {
-      el.scrollTop = Math.max(0, (rowIndex - 1) * WEEK_ROW_HEIGHT)
-      didInitialScrollRef.current = true
+    if (rowIndex < 0) return
+
+    const targetTop = Math.max(0, (rowIndex - 1) * WEEK_ROW_HEIGHT)
+    suppressScrollSyncRef.current = true
+    el.scrollTop = targetTop
+    didInitialScrollRef.current = true
+    prevAnchorTimeRef.current = anchorDate.getTime()
+
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = targetTop
+      }
+      raf2 = requestAnimationFrame(() => {
+        suppressScrollSyncRef.current = false
+      })
+    })
+
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
     }
   }, [anchorDate, range.startWeek, weekStartsOn])
 
   // Scroll smoothly when user clicks Today / Prev / Next in EventCalendarNav
   useEffect(() => {
     if (!didInitialScrollRef.current) return
+    const nextAnchorTime = anchorDate.getTime()
+    if (prevAnchorTimeRef.current === nextAnchorTime) return
+    prevAnchorTimeRef.current = nextAnchorTime
+
     if (
       lastScrollSyncedAnchorRef.current !== null &&
       isSameMonth(
@@ -158,12 +182,15 @@ export function TodoMonthView() {
 
     if (rowIndex < 2 || rowIndex > range.weekCount - 4) {
       const nextStart = addWeeks(targetWeek, -INITIAL_WEEKS_BEFORE)
-      const frameId = requestAnimationFrame(() => {
+      suppressScrollSyncRef.current = true
+      let raf2 = 0
+      let raf3 = 0
+      const raf1 = requestAnimationFrame(() => {
         setRange({
           startWeek: nextStart,
           weekCount: INITIAL_WEEKS_BEFORE + INITIAL_WEEKS_AFTER + 1,
         })
-        requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
           const el = scrollContainerRef.current
           if (el) {
             el.scrollTop = Math.max(
@@ -171,21 +198,34 @@ export function TodoMonthView() {
               (INITIAL_WEEKS_BEFORE - 1) * WEEK_ROW_HEIGHT
             )
           }
+          raf3 = requestAnimationFrame(() => {
+            suppressScrollSyncRef.current = false
+          })
         })
       })
-      return () => cancelAnimationFrame(frameId)
+      return () => {
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+        cancelAnimationFrame(raf3)
+      }
     }
 
     const el = scrollContainerRef.current
     if (el) {
+      suppressScrollSyncRef.current = true
       el.scrollTo({
         top: Math.max(0, (rowIndex - 1) * WEEK_ROW_HEIGHT),
         behavior: "smooth",
       })
+      const timerId = window.setTimeout(() => {
+        suppressScrollSyncRef.current = false
+      }, 450)
+      return () => window.clearTimeout(timerId)
     }
   }, [anchorDate, range.startWeek, range.weekCount, weekStartsOn])
 
   const handleScroll = useCallback(() => {
+    if (suppressScrollSyncRef.current) return
     const el = scrollContainerRef.current
     if (!el) return
 

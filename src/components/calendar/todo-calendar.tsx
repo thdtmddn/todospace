@@ -383,12 +383,13 @@ function TodoCalendarInner() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden bg-background px-6 py-5">
-      <Card className="flex min-h-0 w-full flex-[3] flex-col overflow-hidden bg-card/90 py-0 shadow-xl backdrop-blur-md">
+      <Card className="flex min-h-0 w-full flex-[3] flex-col overflow-hidden border border-border bg-card/90 py-0 shadow-xl ring-0 backdrop-blur-md">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           <TodoCalendarActionsProvider value={calendarActions}>
             <EventCalendar<CalendarTaskData>
               events={events}
               onEventsChange={setEvents}
+              defaultDate={selectedDate}
               defaultView="month"
               views={["month", "week"]}
               locale={ko}
@@ -491,7 +492,7 @@ function TodoCalendarInner() {
                         setEditingTaskId(task.id)
                       }
                     }}
-                    className="cursor-pointer outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="cursor-pointer border border-border ring-0 outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <CardContent>
                       <div className="flex items-center gap-3">

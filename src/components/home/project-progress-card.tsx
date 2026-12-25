@@ -27,7 +27,7 @@ export function ProjectProgressCard({ project }: ProjectProgressCardProps) {
   ]
 
   return (
-    <Card>
+    <Card className="border border-border ring-0">
       <CardContent>
         <div className="flex items-center gap-4">
           <div
