@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useTheme } from "next-themes"
 import { cn } from "cn"
 import { toast } from "sonner"
 import {
@@ -13,9 +14,12 @@ import {
   ChevronsUpDownIcon,
   HomeIcon,
   LogOutIcon,
+  MoonIcon,
   MoreHorizontalIcon,
+  PaletteIcon,
   PlusIcon,
   SettingsIcon,
+  SunIcon,
   UserIcon,
 } from "lucide-react"
 
@@ -28,6 +32,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -250,6 +257,9 @@ function PrimaryNav() {
 }
 
 function AccountMenu() {
+  const { resolvedTheme, setTheme } = useTheme()
+  const activeTheme = resolvedTheme ?? "dark"
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -307,6 +317,40 @@ function AccountMenu() {
                 <BellIcon aria-hidden="true" />
                 알림
               </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <PaletteIcon aria-hidden="true" />
+                  테마
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="min-w-36">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setTheme("light")
+                        toast("라이트 테마로 변경했습니다")
+                      }}
+                    >
+                      <SunIcon aria-hidden="true" />
+                      라이트
+                      {activeTheme === "light" ? (
+                        <CheckIcon className="ml-auto" aria-hidden="true" />
+                      ) : null}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setTheme("dark")
+                        toast("다크 테마로 변경했습니다")
+                      }}
+                    >
+                      <MoonIcon aria-hidden="true" />
+                      다크
+                      {activeTheme === "dark" ? (
+                        <CheckIcon className="ml-auto" aria-hidden="true" />
+                      ) : null}
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               <DropdownMenuItem
                 onClick={() =>
                   toast("설정", {

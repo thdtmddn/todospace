@@ -564,6 +564,7 @@ export function TaskDetailDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
+        overlayClassName="bg-black/50 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
         className="flex max-h-[85vh] min-h-[520px] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg"
       >
         {task ? (

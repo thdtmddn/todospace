@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google"
 
 import { AppSidebar } from "@/components/app-sidebar"
 import { SiteHeader } from "@/components/site-header"
+import { ThemeProvider } from "@/components/theme-provider"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -28,21 +29,29 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="h-full overflow-hidden">
-        <TooltipProvider>
-          <SidebarProvider className="h-svh min-h-0 overflow-hidden">
-            <AppSidebar />
-            <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-              <SiteHeader />
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                {children}
-              </div>
-            </SidebarInset>
-          </SidebarProvider>
-          <Toaster theme="dark" />
-        </TooltipProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem={false}
+          disableTransitionOnChange
+        >
+          <TooltipProvider>
+            <SidebarProvider className="h-svh min-h-0 overflow-hidden">
+              <AppSidebar />
+              <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <SiteHeader />
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  {children}
+                </div>
+              </SidebarInset>
+            </SidebarProvider>
+            <Toaster />
+          </TooltipProvider>
+        </ThemeProvider>
       </body>
     </html>
   )
