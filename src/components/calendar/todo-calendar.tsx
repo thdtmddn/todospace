@@ -7,6 +7,7 @@ import { cn } from "cn"
 import { CalendarCheck2Icon } from "lucide-react"
 import { toast } from "sonner"
 
+import { TodoWeekView } from "@/components/calendar/todo-week-view"
 import { Badge } from "@/components/reui/badge"
 import {
   EventCalendar,
@@ -52,9 +53,9 @@ const CALENDAR_I18N: EventCalendarI18nOverrides = {
     continues: "계속됨",
   },
   viewNames: {
-    month: "월",
-    week: "주",
-    day: "일",
+    month: "월간",
+    week: "주간",
+    day: "일간",
     days: (count) => `${count}일`,
     agenda: "일정",
     resource: "리소스",
@@ -74,12 +75,16 @@ const CALENDAR_CLASS_NAMES = {
   monthCellContent: "pt-0.5 pb-1",
   monthBarOverlay: "top-7 pt-0.5",
   event:
-    "rounded-md bg-card text-card-foreground inset-ring inset-ring-border hover:bg-accent/70 dark:bg-card dark:hover:bg-accent/70 data-selected:bg-accent data-selected:inset-ring-ring/50 px-1.5 py-0.5",
+    "rounded-md bg-background/80 text-card-foreground inset-ring inset-ring-border hover:bg-accent/70 dark:bg-background/70 dark:hover:bg-accent/70 data-selected:bg-accent data-selected:inset-ring-ring/50 px-1.5 py-0.5",
 }
 
 const CALENDAR_STYLE = {
   "--ec-month-bar-h": "1.5rem",
 } as CSSProperties
+
+const CALENDAR_VIEW_COMPONENTS = {
+  week: TodoWeekView,
+}
 
 function renderTaskTooltip({
   occurrence,
@@ -102,9 +107,9 @@ function renderTaskTooltip({
 
 function CalendarSkeleton() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-      <Skeleton className="min-h-0 flex-[3] w-full rounded-lg" />
-      <Skeleton className="min-h-0 flex-[2] w-full rounded-lg" />
+    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-5 px-6 py-5">
+      <Skeleton className="min-h-0 flex-[3] w-full rounded-xl" />
+      <Skeleton className="min-h-0 flex-[2] w-full rounded-xl" />
     </div>
   )
 }
@@ -159,7 +164,7 @@ function TodoCalendarInner() {
   const getDayClassName = useCallback(
     (day: Date) =>
       isSameDay(day, selectedDate)
-        ? "bg-accent/40 ring-1 ring-inset ring-ring/40"
+        ? "bg-accent/45 ring-1 ring-inset ring-ring/40"
         : undefined,
     [selectedDate]
   )
@@ -216,37 +221,39 @@ function TodoCalendarInner() {
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-0 flex-[3] flex-col overflow-hidden border-b">
-        <EventCalendar<CalendarTaskData>
-          events={events}
-          onEventsChange={setEvents}
-          defaultView="month"
-          views={["month", "week", "day", "agenda"]}
-          locale={ko}
-          i18n={CALENDAR_I18N}
-          scrollMode="contained"
-          renderEvent={renderTaskCard}
-          renderEventTooltip={renderTaskTooltip}
-          eventTooltip={{ side: "top" }}
-          classNames={CALENDAR_CLASS_NAMES}
-          dayClassName={getDayClassName}
-          onSlotClick={handleSlotClick}
-          onEventClick={handleEventClick}
-          interactions={{ drag: true, resize: false, selectSlot: false }}
-          style={CALENDAR_STYLE}
-          className="min-h-0 flex-1 w-full"
-        >
-          <EventCalendarNav />
-          <EventCalendarContent />
-        </EventCalendar>
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden bg-background px-6 py-5">
+      <Card className="mx-auto flex min-h-0 w-full max-w-5xl flex-[3] flex-col overflow-hidden bg-card/90 py-0 shadow-xl backdrop-blur-md">
+        <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+          <EventCalendar<CalendarTaskData>
+            events={events}
+            onEventsChange={setEvents}
+            defaultView="month"
+            views={["month", "week"]}
+            locale={ko}
+            i18n={CALENDAR_I18N}
+            scrollMode="contained"
+            renderEvent={renderTaskCard}
+            renderEventTooltip={renderTaskTooltip}
+            eventTooltip={{ side: "top" }}
+            classNames={CALENDAR_CLASS_NAMES}
+            dayClassName={getDayClassName}
+            onSlotClick={handleSlotClick}
+            onEventClick={handleEventClick}
+            interactions={{ drag: true, resize: false, selectSlot: false }}
+            style={CALENDAR_STYLE}
+            className="min-h-0 flex-1 w-full"
+          >
+            <EventCalendarNav />
+            <EventCalendarContent components={CALENDAR_VIEW_COMPONENTS} />
+          </EventCalendar>
+        </CardContent>
+      </Card>
 
       <section
         aria-label="선택한 날짜의 할 일"
-        className="flex min-h-0 flex-[2] flex-col overflow-hidden bg-background"
+        className="mx-auto flex min-h-0 w-full max-w-5xl flex-[2] flex-col gap-3 overflow-hidden"
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 px-1">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="truncate text-sm font-semibold tracking-tight text-foreground">
               {format(selectedDate, "yyyy년 M월 d일 (EEE)", { locale: ko })}
@@ -261,8 +268,8 @@ function TodoCalendarInner() {
         </div>
 
         {selectedDayTasks.length === 0 ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-            <Empty className="max-w-sm border">
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <Empty className="max-w-sm border border-border/60 bg-card/30">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <CalendarCheck2Icon aria-hidden="true" />
@@ -276,7 +283,7 @@ function TodoCalendarInner() {
           </div>
         ) : (
           <ScrollArea className="min-h-0 flex-1 overflow-hidden">
-            <div className="flex flex-col gap-2 px-5 py-3">
+            <div className="flex flex-col gap-2 pr-3 pb-2">
               {selectedDayTasks.map((task) => {
                 const completed = task.data?.completed ?? false
                 return (
