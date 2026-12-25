@@ -1,10 +1,13 @@
 "use client"
 
-import { Suspense, useCallback, useState } from "react"
+import { Suspense, useCallback, useMemo, useState, type CSSProperties } from "react"
+import { addDays, format, isSameDay, startOfDay } from "date-fns"
 import { ko } from "date-fns/locale"
 import { cn } from "cn"
+import { CalendarCheck2Icon } from "lucide-react"
 import { toast } from "sonner"
 
+import { Badge } from "@/components/reui/badge"
 import {
   EventCalendar,
   type EventCalendarRenderEventProps,
@@ -12,8 +15,21 @@ import {
 import { EventCalendarContent } from "@/components/reui/event-calendar/event-calendar-content"
 import type { EventCalendarI18nOverrides } from "@/components/reui/event-calendar/event-calendar-i18n"
 import { EventCalendarNav } from "@/components/reui/event-calendar/event-calendar-nav"
-import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
+import type {
+  CalendarEvent,
+  EventCalendarOccurrence,
+  EventCalendarSlotInfo,
+} from "@/components/reui/event-calendar/event-calendar-types"
+import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { createInitialCalendarTasks } from "@/lib/calendar-tasks"
 import type { CalendarTaskData } from "@/types/calendar"
@@ -53,9 +69,17 @@ const CALENDAR_I18N: EventCalendarI18nOverrides = {
 }
 
 const CALENDAR_CLASS_NAMES = {
+  monthCell: "flex-col-reverse cursor-pointer",
+  monthCellFooter: "h-7 shrink-0 items-center justify-start px-2 pt-1 pb-0.5",
+  monthCellContent: "pt-0.5 pb-1",
+  monthBarOverlay: "top-7 pt-0.5",
   event:
-    "rounded-md bg-card text-card-foreground inset-ring inset-ring-border hover:bg-accent/70 dark:bg-card dark:hover:bg-accent/70 data-selected:bg-accent data-selected:inset-ring-ring/50 px-1.5 py-1",
+    "rounded-md bg-card text-card-foreground inset-ring inset-ring-border hover:bg-accent/70 dark:bg-card dark:hover:bg-accent/70 data-selected:bg-accent data-selected:inset-ring-ring/50 px-1.5 py-0.5",
 }
+
+const CALENDAR_STYLE = {
+  "--ec-month-bar-h": "1.5rem",
+} as CSSProperties
 
 function renderTaskTooltip({
   occurrence,
@@ -79,16 +103,16 @@ function renderTaskTooltip({
 function CalendarSkeleton() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-8 w-44" />
-        <Skeleton className="h-8 w-28" />
-      </div>
-      <Skeleton className="min-h-0 flex-1 w-full rounded-lg" />
+      <Skeleton className="min-h-0 flex-[3] w-full rounded-lg" />
+      <Skeleton className="min-h-0 flex-[2] w-full rounded-lg" />
     </div>
   )
 }
 
 function TodoCalendarInner() {
+  const [selectedDate, setSelectedDate] = useState<Date>(() =>
+    startOfDay(new Date())
+  )
   const [events, setEvents] = useState<CalendarEvent<CalendarTaskData>[]>(() =>
     createInitialCalendarTasks(new Date())
   )
@@ -119,6 +143,38 @@ function TodoCalendarInner() {
       )
     },
     []
+  )
+
+  const handleSlotClick = useCallback((slot: EventCalendarSlotInfo) => {
+    setSelectedDate(startOfDay(slot.date))
+  }, [])
+
+  const handleEventClick = useCallback(
+    (occurrence: EventCalendarOccurrence<CalendarTaskData>) => {
+      setSelectedDate(startOfDay(occurrence.start))
+    },
+    []
+  )
+
+  const getDayClassName = useCallback(
+    (day: Date) =>
+      isSameDay(day, selectedDate)
+        ? "bg-accent/40 ring-1 ring-inset ring-ring/40"
+        : undefined,
+    [selectedDate]
+  )
+
+  const selectedDayTasks = useMemo(() => {
+    const dayStart = startOfDay(selectedDate)
+    const dayEnd = addDays(dayStart, 1)
+    return events.filter(
+      (event) => event.start < dayEnd && event.end > dayStart
+    )
+  }, [events, selectedDate])
+
+  const completedCount = useMemo(
+    () => selectedDayTasks.filter((task) => task.data?.completed).length,
+    [selectedDayTasks]
   )
 
   const renderTaskCard = useCallback(
@@ -160,24 +216,110 @@ function TodoCalendarInner() {
   )
 
   return (
-    <EventCalendar<CalendarTaskData>
-      events={events}
-      onEventsChange={setEvents}
-      defaultView="month"
-      views={["month", "week", "day", "agenda"]}
-      locale={ko}
-      i18n={CALENDAR_I18N}
-      scrollMode="contained"
-      renderEvent={renderTaskCard}
-      renderEventTooltip={renderTaskTooltip}
-      eventTooltip={{ side: "top" }}
-      classNames={CALENDAR_CLASS_NAMES}
-      interactions={{ drag: true, resize: false, selectSlot: false }}
-      className="min-h-0 flex-1 w-full"
-    >
-      <EventCalendarNav />
-      <EventCalendarContent />
-    </EventCalendar>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-[3] flex-col overflow-hidden border-b">
+        <EventCalendar<CalendarTaskData>
+          events={events}
+          onEventsChange={setEvents}
+          defaultView="month"
+          views={["month", "week", "day", "agenda"]}
+          locale={ko}
+          i18n={CALENDAR_I18N}
+          scrollMode="contained"
+          renderEvent={renderTaskCard}
+          renderEventTooltip={renderTaskTooltip}
+          eventTooltip={{ side: "top" }}
+          classNames={CALENDAR_CLASS_NAMES}
+          dayClassName={getDayClassName}
+          onSlotClick={handleSlotClick}
+          onEventClick={handleEventClick}
+          interactions={{ drag: true, resize: false, selectSlot: false }}
+          style={CALENDAR_STYLE}
+          className="min-h-0 flex-1 w-full"
+        >
+          <EventCalendarNav />
+          <EventCalendarContent />
+        </EventCalendar>
+      </div>
+
+      <section
+        aria-label="선택한 날짜의 할 일"
+        className="flex min-h-0 flex-[2] flex-col overflow-hidden bg-background"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b px-5 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="truncate text-sm font-semibold tracking-tight text-foreground">
+              {format(selectedDate, "yyyy년 M월 d일 (EEE)", { locale: ko })}
+            </h2>
+            <Badge variant="outline">{selectedDayTasks.length}</Badge>
+          </div>
+          {selectedDayTasks.length > 0 ? (
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              완료 {completedCount} / {selectedDayTasks.length}
+            </span>
+          ) : null}
+        </div>
+
+        {selectedDayTasks.length === 0 ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+            <Empty className="max-w-sm border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <CalendarCheck2Icon aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>예정된 할 일이 없습니다</EmptyTitle>
+                <EmptyDescription>
+                  다른 날짜를 선택하거나 할 일을 이 날짜로 옮겨 관리할 수 있어요.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </div>
+        ) : (
+          <ScrollArea className="min-h-0 flex-1 overflow-hidden">
+            <div className="flex flex-col gap-2 px-5 py-3">
+              {selectedDayTasks.map((task) => {
+                const completed = task.data?.completed ?? false
+                return (
+                  <Card key={task.id} size="sm">
+                    <CardContent>
+                      <div className="flex items-center gap-3">
+                        <Checkbox
+                          checked={completed}
+                          onCheckedChange={() =>
+                            handleToggleTask(task.id, task.title, completed)
+                          }
+                          aria-label={`${task.title} 완료 체크`}
+                        />
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span
+                            className={cn(
+                              "truncate text-sm font-medium text-foreground",
+                              completed && "text-muted-foreground line-through"
+                            )}
+                          >
+                            {task.title}
+                          </span>
+                          {task.data?.projectName ? (
+                            <span className="truncate text-xs text-muted-foreground">
+                              {task.data.projectName}
+                            </span>
+                          ) : null}
+                        </div>
+                        <Badge
+                          variant={completed ? "success-light" : "outline"}
+                        >
+                          {completed ? "완료" : "진행 중"}
+                        </Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          </ScrollArea>
+        )}
+      </section>
+    </div>
   )
 }
 
