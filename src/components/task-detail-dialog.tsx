@@ -352,18 +352,27 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (
-        event.key === "Enter" &&
-        (event.ctrlKey || event.metaKey) &&
-        !event.isComposing
-      ) {
+      if (event.isComposing) return
+
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault()
+        handleSave()
+        return
+      }
+
+      if (event.key === "Escape") {
+        // Let an open nested popup (menu, date picker) consume Esc first.
+        const hasOpenPopup = document.querySelector(
+          '[data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="popover-content"]'
+        )
+        if (hasOpenPopup) return
         handleSave()
       }
     }
 
-    window.addEventListener("keydown", handleGlobalKeyDown)
-    return () => window.removeEventListener("keydown", handleGlobalKeyDown)
+    window.addEventListener("keydown", handleGlobalKeyDown, true)
+    return () =>
+      window.removeEventListener("keydown", handleGlobalKeyDown, true)
   }, [handleSave])
 
   return (
@@ -389,6 +398,7 @@ function TaskDetailForm({ task, onSave, onClose }: TaskDetailFormProps) {
               onChange={(event) => setDraftTitle(event.target.value)}
               placeholder="할 일 제목"
               aria-label="할 일 제목"
+              autoFocus={task.title === ""}
               className="h-auto min-w-0 flex-1 border-0 bg-transparent px-0 py-0.5 text-2xl leading-tight font-semibold tracking-tight text-foreground shadow-none focus-visible:ring-0 md:text-[28px] dark:bg-transparent"
             />
           </div>

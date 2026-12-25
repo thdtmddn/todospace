@@ -1,6 +1,13 @@
 "use client"
 
-import { Suspense, useCallback, useMemo, useState, type CSSProperties } from "react"
+import {
+  Suspense,
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react"
 import { addDays, format, isSameDay, startOfDay } from "date-fns"
 import { ko } from "date-fns/locale"
 import { cn } from "cn"
@@ -38,7 +45,17 @@ import {
 } from "@/components/ui/empty"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { createInitialCalendarTasks } from "@/lib/calendar-tasks"
+import {
+  NEW_TASK_DRAFT_ID,
+  createDraftCalendarTask,
+  createInitialCalendarTasks,
+} from "@/lib/calendar-tasks"
+import {
+  clearNewTaskRequest,
+  getNewTaskRequestServerSnapshot,
+  getNewTaskRequestSnapshot,
+  subscribeNewTaskRequest,
+} from "@/lib/new-task-request"
 import { countSubtasks } from "@/lib/subtasks"
 import {
   TASK_STATUS_LABEL,
@@ -145,9 +162,22 @@ function TodoCalendarInner() {
   )
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
 
-  const editingTask = useMemo(
-    () => events.find((event) => event.id === editingTaskId) ?? null,
-    [events, editingTaskId]
+  const isCreatingTask = useSyncExternalStore(
+    subscribeNewTaskRequest,
+    getNewTaskRequestSnapshot,
+    getNewTaskRequestServerSnapshot
+  )
+
+  const draftTask = useMemo(
+    () => createDraftCalendarTask(selectedDate),
+    [selectedDate]
+  )
+
+  const dialogTask = useMemo(
+    () =>
+      events.find((event) => event.id === editingTaskId) ??
+      (isCreatingTask ? draftTask : null),
+    [events, editingTaskId, isCreatingTask, draftTask]
   )
 
   const handleStatusChange = useCallback(
@@ -189,6 +219,34 @@ function TodoCalendarInner() {
     (payload: TaskDetailSavePayload) => {
       const nextStart = startOfDay(payload.date)
       const nextEnd = addDays(nextStart, 1)
+
+      if (payload.id === NEW_TASK_DRAFT_ID) {
+        const hasContent =
+          payload.title.trim() !== "" || payload.subtasks.length > 0
+        if (!hasContent) return
+
+        const title = payload.title.trim() || "제목 없는 할 일"
+        setEvents((current) => [
+          ...current,
+          {
+            id: crypto.randomUUID(),
+            title,
+            start: nextStart,
+            end: nextEnd,
+            allDay: true,
+            color: "var(--color-blue-500)",
+            data: {
+              status: payload.status,
+              projectName: payload.projectName,
+              description: payload.description,
+              subtasks: payload.subtasks,
+            },
+          },
+        ])
+        setSelectedDate(nextStart)
+        toast.success("새 작업을 추가했습니다", { description: title })
+        return
+      }
 
       setEvents((current) =>
         current.map((event) =>
@@ -451,10 +509,13 @@ function TodoCalendarInner() {
       </section>
 
       <TaskDetailDialog
-        task={editingTask}
-        open={editingTask !== null}
+        task={dialogTask}
+        open={dialogTask !== null}
         onOpenChange={(open) => {
-          if (!open) setEditingTaskId(null)
+          if (!open) {
+            setEditingTaskId(null)
+            clearNewTaskRequest()
+          }
         }}
         onSave={handleSaveTaskDetail}
       />

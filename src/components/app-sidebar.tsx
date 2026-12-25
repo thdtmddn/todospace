@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { cn } from "cn"
 import { toast } from "sonner"
@@ -23,7 +23,10 @@ import {
   UserIcon,
 } from "lucide-react"
 
+import { requestNewTask } from "@/lib/new-task-request"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+import { ButtonGroup } from "@/components/ui/button-group"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -385,6 +388,15 @@ function AccountMenu() {
 
 export function AppSidebar() {
   const [workspace, setWorkspace] = useState<Workspace>(WORKSPACES[0])
+  const router = useRouter()
+  const pathname = usePathname()
+
+  const handleNewTask = () => {
+    requestNewTask()
+    if (pathname !== "/calendar") {
+      router.push("/calendar")
+    }
+  }
 
   return (
     <Sidebar variant="inset" collapsible="icon">
@@ -397,6 +409,46 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        <ButtonGroup
+          aria-label="빠른 생성"
+          className="w-full group-data-[collapsible=icon]:hidden"
+        >
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="min-w-0 flex-1"
+            onClick={handleNewTask}
+          >
+            새 작업
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="min-w-0 flex-1"
+            onClick={() =>
+              toast("새 Book", {
+                description: "새 Book 생성 기능이 곧 연결됩니다.",
+              })
+            }
+          >
+            새 Book
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="min-w-0 flex-1"
+            onClick={() =>
+              toast("새 Project", {
+                description: "새 Project 생성 기능이 곧 연결됩니다.",
+              })
+            }
+          >
+            새 Project
+          </Button>
+        </ButtonGroup>
         <SidebarSeparator className="mx-0" />
         <AccountMenu />
       </SidebarFooter>
