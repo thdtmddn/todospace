@@ -148,9 +148,9 @@ export function PromptInput() {
           <FieldLabel htmlFor={textareaId} className="sr-only">
             할 일 또는 프로젝트 입력
           </FieldLabel>
-          <InputGroup>
+          <InputGroup className="rounded-2xl">
             {attachments.length > 0 ? (
-              <InputGroupAddon align="block-start">
+              <InputGroupAddon align="block-start" className="px-3 pt-3">
                 <AttachmentGroup role="group" aria-label="첨부된 파일">
                   {attachments.map((file) => (
                     <Attachment key={file.id} size="xs" className="max-w-52">
@@ -181,7 +181,7 @@ export function PromptInput() {
               onChange={(event) => setText(event.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="할 일이나 프로젝트를 자유롭게 입력하세요... (Enter로 전송, Shift+Enter로 줄바꿈)"
-              className="field-sizing-content max-h-40 min-h-16 px-3.5 pt-3.5 pb-2"
+              className="field-sizing-content max-h-40 min-h-16 px-4 pt-4 pb-2"
             />
 
             <input
@@ -194,7 +194,7 @@ export function PromptInput() {
               tabIndex={-1}
             />
 
-            <InputGroupAddon align="block-end">
+            <InputGroupAddon align="block-end" className="px-3 pb-3">
               <InputGroupButton
                 type="button"
                 size="icon-sm"

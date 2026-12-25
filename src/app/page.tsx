@@ -18,15 +18,10 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center px-6">
-      <section className="mx-auto flex w-full max-w-2xl shrink-0 flex-col items-center gap-6 pt-10 pb-6 text-center">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            안녕하세요, 오늘 어떤 작업을 시작할까요?
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            복잡한 설정 없이 할 일을 입력하고 프로젝트별 진행도를 한눈에 확인하세요.
-          </p>
-        </div>
+      <section className="mx-auto flex w-full max-w-2xl shrink-0 flex-col items-center gap-7 pt-28 pb-8 text-center sm:pt-32">
+        <h1 className="text-2xl font-light tracking-tight text-foreground sm:text-3xl">
+          안녕하세요, 오늘 어떤 작업을 시작할까요?
+        </h1>
 
         <PromptInput />
       </section>
