@@ -1,5 +1,6 @@
-// Tiny framework-agnostic store: the sidebar asks for a new task, the calendar
-// (which owns the task list) consumes the request and opens the detail dialog.
+// Tiny framework-agnostic store: while the calendar is on screen, the sidebar
+// asks it for a new task, so the calendar (which owns the task list) opens the
+// detail dialog for its selected date.
 
 let pending = false
 const listeners = new Set<() => void>()

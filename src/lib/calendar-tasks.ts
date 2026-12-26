@@ -25,7 +25,8 @@ function ensureUuid(id: string): string {
 }
 
 export function createDraftCalendarTask(
-  date: Date
+  date: Date,
+  project?: { id: string; name: string }
 ): CalendarEvent<CalendarTaskData> {
   const start = startOfDay(date)
 
@@ -38,8 +39,8 @@ export function createDraftCalendarTask(
     color: "var(--color-blue-500)",
     data: {
       status: "todo",
-      projectId: null,
-      projectName: undefined,
+      projectId: project?.id ?? null,
+      projectName: project?.name,
       description: "",
       subtasks: [],
     },

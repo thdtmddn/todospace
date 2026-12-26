@@ -30,11 +30,15 @@ import {
 } from "lucide-react"
 
 import { createBook, isMissingBooksSchemaError } from "@/lib/books"
+import { createDraftCalendarTask } from "@/lib/calendar-tasks"
 import { requestNewTask } from "@/lib/new-task-request"
 import { createProject } from "@/lib/projects"
 import { createClient } from "@/lib/supabase/client"
 import type { BookItem, BookSubjectTab } from "@/types/books"
+import type { CalendarTaskData } from "@/types/calendar"
 import type { ProjectItem } from "@/types/project"
+import { NewTaskDialog } from "@/components/new-task-dialog"
+import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
 import { SidebarItemMenu } from "@/components/sidebar-item-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -527,6 +531,8 @@ export function AppSidebar({
     initialBookTabs[0]?.id ?? NO_BOOK_TAB_VALUE
   )
   const [isCreatingBook, setIsCreatingBook] = useState(false)
+  const [newTaskDraft, setNewTaskDraft] =
+    useState<CalendarEvent<CalendarTaskData> | null>(null)
   const router = useRouter()
   const pathname = usePathname()
 
@@ -540,10 +546,16 @@ export function AppSidebar({
   }
 
   const handleNewTask = () => {
-    requestNewTask()
-    if (pathname !== "/calendar") {
-      router.push("/calendar")
+    // 캘린더에서는 선택한 날짜로 만들도록 캘린더가 직접 팝업을 연다.
+    if (pathname === "/calendar") {
+      requestNewTask()
+      return
     }
+    // 프로젝트 화면에서 만들면 그 프로젝트에 넣는다.
+    const currentProject = initialProjects.find(
+      (project) => pathname === `/projects/${project.id}`
+    )
+    setNewTaskDraft(createDraftCalendarTask(new Date(), currentProject))
   }
 
   const handleCreateBook = async (event: FormEvent<HTMLFormElement>) => {
@@ -802,6 +814,12 @@ export function AppSidebar({
           </form>
         </DialogContent>
       </Dialog>
+
+      <NewTaskDialog
+        draft={newTaskDraft}
+        projects={[...initialProjects]}
+        onClose={() => setNewTaskDraft(null)}
+      />
     </Sidebar>
   )
 }

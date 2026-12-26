@@ -39,7 +39,7 @@ There is no test framework or test script, so there is no way to run a single te
 
 - `components/calendar/todo-calendar.tsx` owns the task state and every mutation. It wraps ReUI's `EventCalendar`, but the month and week views are custom (`todo-month-view.tsx`, `todo-week-view.tsx`) and receive actions through `todo-calendar-context.tsx`.
 - Tasks are mapped to all-day `CalendarEvent<CalendarTaskData>` objects. `scheduled_date` is a `yyyy-MM-dd` string; convert it with `lib/date-key.ts`.
-- The sidebar's "new task" button reaches the calendar through the small external store in `lib/new-task-request.ts`.
+- The sidebar's "new task" button opens the detail dialog in place (`components/new-task-dialog.tsx`), preselecting the project on `/projects/[projectId]`. On `/calendar` it asks the calendar through the small external store in `lib/new-task-request.ts` instead, so the selected date is used.
 - Subtasks are a tree in the UI and `parent_id` + `depth` rows in the database, limited to `MAX_SUBTASK_DEPTH` (5). `syncTaskSubtasks` deletes removed rows and upserts the rest one depth at a time so parents exist first.
 - In `task-detail-dialog.tsx`, Esc and Ctrl+Enter both **save** and close.
 
