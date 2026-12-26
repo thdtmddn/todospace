@@ -2,23 +2,16 @@
 
 import { Badge } from "@/components/reui/badge"
 import { ItemCard } from "@/components/item-card"
-import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
+import {
+  TASK_STATUS_COLOR_CLASS_NAME,
+  TaskStatusCheckbox,
+} from "@/components/task-status-checkbox"
 import { countSubtasks } from "@/lib/subtasks"
 import {
   TASK_STATUS_LABEL,
   type SubtaskItem,
   type TaskStatus,
 } from "@/types/calendar"
-
-const STATUS_BADGE_VARIANT: Record<
-  TaskStatus,
-  "outline" | "info-light" | "warning-light" | "success-light"
-> = {
-  todo: "outline",
-  in_progress: "info-light",
-  in_review: "warning-light",
-  done: "success-light",
-}
 
 interface TaskCardProps {
   title: string
@@ -60,7 +53,10 @@ export function TaskCard({
       meta={meta}
       done={status === "done"}
       trailing={
-        <Badge variant={STATUS_BADGE_VARIANT[status]}>
+        <Badge
+          variant="outline"
+          className={TASK_STATUS_COLOR_CLASS_NAME[status]}
+        >
           {TASK_STATUS_LABEL[status]}
         </Badge>
       }
