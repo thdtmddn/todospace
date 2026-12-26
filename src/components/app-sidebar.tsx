@@ -1,6 +1,11 @@
 "use client"
 
-import { useState, type FormEvent, type ReactNode } from "react"
+import {
+  useState,
+  type FormEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
@@ -30,6 +35,7 @@ import { createProject } from "@/lib/projects"
 import { createClient } from "@/lib/supabase/client"
 import type { BookItem, BookSubjectTab } from "@/types/books"
 import type { ProjectItem } from "@/types/project"
+import { SidebarItemMenu } from "@/components/sidebar-item-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
@@ -121,6 +127,14 @@ const NAV_ITEMS: NavItem[] = [
     icon: <CalendarIcon aria-hidden="true" />,
   },
 ]
+
+// 사이드바에서는 브라우저 기본 우클릭 메뉴를 막는다.
+// 포털로 띄운 다이얼로그의 이벤트는 DOM 밖이므로 그대로 둔다(입력칸 붙여넣기).
+function preventNativeContextMenu(event: MouseEvent<HTMLDivElement>) {
+  if (event.currentTarget.contains(event.target as Node)) {
+    event.preventDefault()
+  }
+}
 
 function BrandMark({ className }: { className?: string }) {
   return (
@@ -289,7 +303,12 @@ function BooksNav({ books }: { books: readonly BookItem[] }) {
             const isActive = pathname === href
 
             return (
-              <SidebarMenuItem key={book.id}>
+              <SidebarItemMenu
+                key={book.id}
+                kind="book"
+                id={book.id}
+                name={book.title}
+              >
                 <SidebarMenuButton
                   render={
                     <Link
@@ -303,7 +322,7 @@ function BooksNav({ books }: { books: readonly BookItem[] }) {
                   <BookOpenIcon aria-hidden="true" />
                   <span className="truncate">{book.title}</span>
                 </SidebarMenuButton>
-              </SidebarMenuItem>
+              </SidebarItemMenu>
             )
           })}
         </SidebarMenu>
@@ -330,7 +349,12 @@ function ProjectsNav({ projects }: { projects: readonly ProjectItem[] }) {
             const isActive = pathname === href
 
             return (
-              <SidebarMenuItem key={project.id}>
+              <SidebarItemMenu
+                key={project.id}
+                kind="project"
+                id={project.id}
+                name={project.name}
+              >
                 <SidebarMenuButton
                   render={
                     <Link
@@ -344,7 +368,7 @@ function ProjectsNav({ projects }: { projects: readonly ProjectItem[] }) {
                   <FolderKanbanIcon aria-hidden="true" />
                   <span className="truncate">{project.name}</span>
                 </SidebarMenuButton>
-              </SidebarMenuItem>
+              </SidebarItemMenu>
             )
           })}
         </SidebarMenu>
@@ -580,7 +604,11 @@ export function AppSidebar({
   }
 
   return (
-    <Sidebar variant="inset" collapsible="icon">
+    <Sidebar
+      variant="inset"
+      collapsible="icon"
+      onContextMenu={preventNativeContextMenu}
+    >
       <SidebarHeader>
         <WorkspaceSwitcher workspace={workspace} onSelect={setWorkspace} />
       </SidebarHeader>

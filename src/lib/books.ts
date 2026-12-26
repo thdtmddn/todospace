@@ -226,6 +226,26 @@ export async function updateBookTab(
   return mapBookRow(data as BookQueryRow)
 }
 
+export async function renameBook(
+  supabase: DbClient,
+  bookId: string,
+  title: string
+): Promise<void> {
+  const trimmedTitle = title.trim()
+  if (!trimmedTitle) {
+    throw new Error("책 제목을 입력해 주세요.")
+  }
+
+  const { error } = await supabase
+    .from("books")
+    .update({ title: trimmedTitle })
+    .eq("id", bookId)
+
+  if (error) {
+    throw error
+  }
+}
+
 export async function deleteBook(
   supabase: DbClient,
   bookId: string
