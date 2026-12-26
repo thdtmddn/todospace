@@ -50,7 +50,10 @@ function applyChange(
   )
 }
 
-/** 하위 작업 카드 묶음. 카드 밖 왼쪽의 세로줄이 상위 작업과의 관계를 나타낸다. */
+/**
+ * 하위 작업 카드 묶음. 카드 밖 왼쪽의 세로줄이 상위 작업과의 관계를 나타낸다.
+ * 줄은 맨 아래 카드 높이의 75% 지점(바닥에서 16px 위)에서 끝난다.
+ */
 function SubtaskList({
   items,
   projectName,
@@ -65,7 +68,7 @@ function SubtaskList({
   if (items.length === 0) return null
 
   return (
-    <ul className="ml-2 flex flex-col gap-2 border-l-2 border-foreground pl-4">
+    <ul className="relative ml-2 flex flex-col gap-2 pl-4.5 before:absolute before:top-0 before:bottom-4 before:left-0 before:w-0.5 before:rounded-full before:bg-muted-foreground/40">
       {items.map((item) => (
         <li key={item.id} className="flex flex-col gap-2">
           <TaskCard
