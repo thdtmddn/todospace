@@ -162,7 +162,10 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const { state, openMobile, setOpenMobile } = useSidebar()
+  // context의 값은 Suspense 안이 hydration되기 전에 이미 바뀔 수 있다.
+  // 여기서 직접 읽어야 hydration 중에는 서버와 같은 값(false)을 받는다.
+  const isMobile = useIsMobile()
 
   if (collapsible === "none") {
     return (
