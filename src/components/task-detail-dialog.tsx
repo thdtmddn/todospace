@@ -1,7 +1,17 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react"
-import { format, startOfDay } from "date-fns"
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  isSameDay,
+  isSameYear,
+  isWeekend,
+  nextMonday,
+  nextSaturday,
+  startOfDay,
+} from "date-fns"
 import { ko } from "date-fns/locale"
 import { cn } from "cn"
 import {
@@ -68,6 +78,39 @@ import {
 import type { ProjectItem } from "@/types/project"
 
 const NO_PROJECT_VALUE = "__none__"
+
+const RELATIVE_DAY_LABEL: Record<number, string> = {
+  [-1]: "어제",
+  0: "오늘",
+  1: "내일",
+}
+
+/** "오늘 · 12월 26일", "1월 4일 (월)"처럼 읽기 쉬운 날짜 표시 */
+function formatTaskDate(date: Date) {
+  const today = new Date()
+  const day = format(
+    date,
+    isSameYear(date, today) ? "M월 d일" : "yyyy년 M월 d일",
+    { locale: ko }
+  )
+  const relative = RELATIVE_DAY_LABEL[differenceInCalendarDays(date, today)]
+  return relative
+    ? `${relative} · ${day}`
+    : `${day} (${format(date, "EEE", { locale: ko })})`
+}
+
+function getQuickDates() {
+  const today = startOfDay(new Date())
+  return [
+    { label: "오늘", date: today },
+    { label: "내일", date: addDays(today, 1) },
+    {
+      label: "이번 주말",
+      date: isWeekend(today) ? today : nextSaturday(today),
+    },
+    { label: "다음 주", date: nextMonday(today) },
+  ]
+}
 
 export interface TaskDetailSavePayload {
   id: string
@@ -450,20 +493,44 @@ function TaskDetailForm({
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   className="rounded-full"
                 />
               }
             >
               <CalendarIcon aria-hidden="true" />
               <span className="tabular-nums">
-                {format(draftDate, "yyyy. M. d. (EEE)", { locale: ko })}
+                {formatTaskDate(draftDate)}
               </span>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-auto p-0">
+              <div className="grid grid-cols-2 gap-1 p-2 pb-0">
+                {getQuickDates().map((quick) => (
+                  <Button
+                    key={quick.label}
+                    type="button"
+                    size="sm"
+                    variant={
+                      isSameDay(quick.date, draftDate) ? "secondary" : "ghost"
+                    }
+                    className="justify-between gap-3"
+                    onClick={() => {
+                      setDraftDate(quick.date)
+                      setDatePopoverOpen(false)
+                    }}
+                  >
+                    {quick.label}
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {format(quick.date, "M/d")}
+                    </span>
+                  </Button>
+                ))}
+              </div>
               <Calendar
                 mode="single"
+                className="mx-auto"
                 selected={draftDate}
+                defaultMonth={draftDate}
                 onSelect={(date) => {
                   if (date) {
                     setDraftDate(startOfDay(date))
