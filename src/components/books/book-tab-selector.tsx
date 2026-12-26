@@ -70,7 +70,6 @@ export function BookTabSelector({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        nativeButton={false}
         render={
           <button
             type="button"
