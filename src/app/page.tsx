@@ -6,7 +6,6 @@ import { PromptInput } from "@/components/home/prompt-input"
 import { Badge } from "@/components/reui/badge"
 import {
   Empty,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -58,9 +57,6 @@ async function ProjectProgressSection() {
               <FolderKanbanIcon aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>아직 프로젝트가 없습니다</EmptyTitle>
-            <EmptyDescription>
-              사이드바의 &apos;새 Project&apos; 버튼으로 첫 프로젝트를 만들어 보세요.
-            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
