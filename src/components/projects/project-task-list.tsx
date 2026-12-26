@@ -1,31 +1,24 @@
 "use client"
 
-import { useOptimistic, useTransition } from "react"
+import { useOptimistic, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { cn } from "cn"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/reui/badge"
-import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
-import { Card, CardContent } from "@/components/ui/card"
-import { updateSubtaskStatus, updateTaskStatus } from "@/lib/calendar-tasks"
+import { TaskCard } from "@/components/task-card"
+import {
+  TaskDetailDialog,
+  type TaskDetailSavePayload,
+} from "@/components/task-detail-dialog"
+import {
+  taskRecordToCalendarEvent,
+  updateSubtaskStatus,
+  updateTaskStatus,
+  updateTaskWithSubtasks,
+} from "@/lib/calendar-tasks"
 import type { ProjectTaskItem } from "@/lib/projects"
 import { createClient } from "@/lib/supabase/client"
-import {
-  TASK_STATUS_LABEL,
-  type SubtaskItem,
-  type TaskStatus,
-} from "@/types/calendar"
-
-const STATUS_BADGE_VARIANT: Record<
-  TaskStatus,
-  "outline" | "info-light" | "warning-light" | "success-light"
-> = {
-  todo: "outline",
-  in_progress: "info-light",
-  in_review: "warning-light",
-  done: "success-light",
-}
+import type { SubtaskItem, TaskStatus } from "@/types/calendar"
+import type { ProjectItem } from "@/types/project"
 
 interface StatusChange {
   kind: "task" | "subtask"
@@ -57,57 +50,17 @@ function applyChange(
   )
 }
 
-function TaskCard({
-  title,
-  date,
-  status,
-  onStatusChange,
-}: {
-  title: string
-  date?: string
-  status: TaskStatus
-  onStatusChange: (nextStatus: TaskStatus) => void
-}) {
-  return (
-    <Card size="sm" className="border border-border ring-0">
-      <CardContent className="flex items-center gap-3">
-        <TaskStatusCheckbox
-          status={status}
-          taskTitle={title}
-          onStatusChange={onStatusChange}
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span
-            className={cn(
-              "truncate text-sm font-medium",
-              status === "done"
-                ? "text-muted-foreground line-through"
-                : "text-foreground"
-            )}
-          >
-            {title}
-          </span>
-          {date ? (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {date}
-            </span>
-          ) : null}
-        </div>
-        <Badge variant={STATUS_BADGE_VARIANT[status]}>
-          {TASK_STATUS_LABEL[status]}
-        </Badge>
-      </CardContent>
-    </Card>
-  )
-}
-
 /** 하위 작업 카드 묶음. 카드 밖 왼쪽의 세로줄이 상위 작업과의 관계를 나타낸다. */
 function SubtaskList({
   items,
+  projectName,
   onStatusChange,
+  onOpen,
 }: {
   items: SubtaskItem[]
+  projectName: string
   onStatusChange: (change: StatusChange) => void
+  onOpen: () => void
 }) {
   if (items.length === 0) return null
 
@@ -118,24 +71,44 @@ function SubtaskList({
           <TaskCard
             title={item.title}
             status={item.status}
+            projectName={projectName}
+            subtasks={item.children}
             onStatusChange={(status) =>
               onStatusChange({ kind: "subtask", id: item.id, status })
             }
+            onClick={onOpen}
           />
-          <SubtaskList items={item.children} onStatusChange={onStatusChange} />
+          <SubtaskList
+            items={item.children}
+            projectName={projectName}
+            onStatusChange={onStatusChange}
+            onOpen={onOpen}
+          />
         </li>
       ))}
     </ul>
   )
 }
 
-export function ProjectTaskList({ tasks }: { tasks: ProjectTaskItem[] }) {
+interface ProjectTaskListProps {
+  project: ProjectItem
+  projects: ProjectItem[]
+  tasks: ProjectTaskItem[]
+}
+
+export function ProjectTaskList({
+  project,
+  projects,
+  tasks,
+}: ProjectTaskListProps) {
   const router = useRouter()
   const [, startTransition] = useTransition()
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
   const [optimisticTasks, addOptimisticChange] = useOptimistic(
     tasks,
     applyChange
   )
+  const editingTask = optimisticTasks.find((task) => task.id === editingTaskId)
 
   const handleStatusChange = (change: StatusChange) => {
     startTransition(async () => {
@@ -151,24 +124,59 @@ export function ProjectTaskList({ tasks }: { tasks: ProjectTaskItem[] }) {
     })
   }
 
+  const handleSave = async (payload: TaskDetailSavePayload) => {
+    try {
+      await updateTaskWithSubtasks(createClient(), payload)
+      toast.success("할 일 설정을 저장했습니다")
+      router.refresh()
+    } catch {
+      toast.error("할 일 저장에 실패했습니다")
+    }
+  }
+
   return (
-    <ul className="flex flex-col gap-4 pr-3 pb-4">
-      {optimisticTasks.map((task) => (
-        <li key={task.id} className="flex flex-col gap-2">
-          <TaskCard
-            title={task.title}
-            date={task.scheduledDate}
-            status={task.status}
-            onStatusChange={(status) =>
-              handleStatusChange({ kind: "task", id: task.id, status })
-            }
-          />
-          <SubtaskList
-            items={task.subtasks}
-            onStatusChange={handleStatusChange}
-          />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="flex flex-col gap-4 pr-3 pb-4">
+        {optimisticTasks.map((task) => (
+          <li key={task.id} className="flex flex-col gap-2">
+            <TaskCard
+              title={task.title}
+              status={task.status}
+              projectName={project.name}
+              subtasks={task.subtasks}
+              onStatusChange={(status) =>
+                handleStatusChange({ kind: "task", id: task.id, status })
+              }
+              onClick={() => setEditingTaskId(task.id)}
+            />
+            <SubtaskList
+              items={task.subtasks}
+              projectName={project.name}
+              onStatusChange={handleStatusChange}
+              onOpen={() => setEditingTaskId(task.id)}
+            />
+          </li>
+        ))}
+      </ul>
+
+      <TaskDetailDialog
+        task={
+          editingTask
+            ? taskRecordToCalendarEvent({
+                ...editingTask,
+                projectId: project.id,
+                projectName: project.name,
+                sortOrder: 0,
+              })
+            : null
+        }
+        projects={projects}
+        open={editingTask !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setEditingTaskId(null)
+        }}
+        onSave={handleSave}
+      />
+    </>
   )
 }

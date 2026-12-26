@@ -42,6 +42,7 @@ import {
   TaskDetailDialog,
   type TaskDetailSavePayload,
 } from "@/components/task-detail-dialog"
+import { TaskCard } from "@/components/task-card"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -130,16 +131,6 @@ const CALENDAR_STYLE = {
 const CALENDAR_VIEW_COMPONENTS = {
   month: TodoMonthView,
   week: TodoWeekView,
-}
-
-const STATUS_BADGE_VARIANT: Record<
-  TaskStatus,
-  "outline" | "info-light" | "warning-light" | "success-light"
-> = {
-  todo: "outline",
-  in_progress: "info-light",
-  in_review: "warning-light",
-  done: "success-light",
 }
 
 function renderTaskTooltip({
@@ -586,67 +577,18 @@ function TodoCalendarInner({
           <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
             <div className="flex flex-col gap-2 pb-2">
               {selectedDayTasks.map((task) => {
-                const status = task.data?.status ?? "todo"
-                const isDone = status === "done"
-                const subtaskCounts = countSubtasks(task.data?.subtasks ?? [])
-                const metaParts: string[] = []
-                if (task.data?.projectName) {
-                  metaParts.push(task.data.projectName)
-                }
-                if (subtaskCounts.total > 0) {
-                  metaParts.push(
-                    `하위 작업 ${subtaskCounts.completed}/${subtaskCounts.total}`
-                  )
-                }
-
                 return (
-                  <Card
+                  <TaskCard
                     key={task.id}
-                    size="sm"
-                    role="button"
-                    tabIndex={0}
+                    title={task.title}
+                    status={task.data?.status ?? "todo"}
+                    projectName={task.data?.projectName}
+                    subtasks={task.data?.subtasks}
+                    onStatusChange={(nextStatus) =>
+                      handleStatusChange(task.id, task.title, nextStatus)
+                    }
                     onClick={() => setEditingTaskId(task.id)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.target === event.currentTarget &&
-                        (event.key === "Enter" || event.key === " ")
-                      ) {
-                        event.preventDefault()
-                        setEditingTaskId(task.id)
-                      }
-                    }}
-                    className="cursor-pointer border border-border ring-0 outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    <CardContent>
-                      <div className="flex items-center gap-3">
-                        <TaskStatusCheckbox
-                          status={status}
-                          taskTitle={task.title}
-                          onStatusChange={(nextStatus) =>
-                            handleStatusChange(task.id, task.title, nextStatus)
-                          }
-                        />
-                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span
-                            className={cn(
-                              "truncate text-sm font-medium text-foreground",
-                              isDone && "text-muted-foreground line-through"
-                            )}
-                          >
-                            {task.title}
-                          </span>
-                          {metaParts.length > 0 ? (
-                            <span className="truncate text-xs text-muted-foreground">
-                              {metaParts.join(" · ")}
-                            </span>
-                          ) : null}
-                        </div>
-                        <Badge variant={STATUS_BADGE_VARIANT[status]}>
-                          {TASK_STATUS_LABEL[status]}
-                        </Badge>
-                      </div>
-                    </CardContent>
-                  </Card>
+                  />
                 )
               })}
             </div>

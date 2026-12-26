@@ -1,8 +1,7 @@
 import { Suspense } from "react"
-import Link from "next/link"
 import { FolderKanbanIcon } from "lucide-react"
 
-import { Card, CardContent } from "@/components/ui/card"
+import { ItemCard } from "@/components/item-card"
 import {
   Empty,
   EmptyDescription,
@@ -47,22 +46,16 @@ async function ProjectsDataSection() {
   return (
     <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3">
       {projects.map((project) => (
-        <Link
+        <ItemCard
           key={project.id}
           href={`/projects/${project.id}`}
-          className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <Card className="h-full border border-border ring-0 transition-colors hover:bg-accent/40">
-            <CardContent className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <FolderKanbanIcon className="size-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                {project.name}
-              </span>
-            </CardContent>
-          </Card>
-        </Link>
+          title={project.name}
+          leading={
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <FolderKanbanIcon className="size-4" aria-hidden="true" />
+            </span>
+          }
+        />
       ))}
     </div>
   )

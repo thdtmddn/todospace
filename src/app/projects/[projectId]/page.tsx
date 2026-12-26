@@ -16,7 +16,11 @@ import {
 } from "@/components/ui/empty"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { fetchProjectById, fetchProjectTasks } from "@/lib/projects"
+import {
+  fetchProjectById,
+  fetchProjects,
+  fetchProjectTasks,
+} from "@/lib/projects"
 import { createClient } from "@/lib/supabase/server"
 
 function ProjectDetailSkeleton() {
@@ -41,8 +45,9 @@ async function ProjectDetailSection({
 }) {
   const { projectId } = await params
   const supabase = await createClient()
-  const [project, tasks] = await Promise.all([
+  const [project, projects, tasks] = await Promise.all([
     fetchProjectById(supabase, projectId),
+    fetchProjects(supabase),
     fetchProjectTasks(supabase, projectId),
   ])
 
@@ -90,7 +95,11 @@ async function ProjectDetailSection({
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1 overflow-hidden">
-          <ProjectTaskList tasks={tasks} />
+          <ProjectTaskList
+            project={project}
+            projects={projects}
+            tasks={tasks}
+          />
         </ScrollArea>
       )}
     </div>

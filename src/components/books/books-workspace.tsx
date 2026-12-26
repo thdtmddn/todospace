@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { BookOpenIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -9,8 +8,8 @@ import { toast } from "sonner"
 import { createBookTab, isMissingBooksSchemaError } from "@/lib/books"
 import { createClient } from "@/lib/supabase/client"
 import type { BookItem, BookSubjectTab } from "@/types/books"
+import { ItemCard } from "@/components/item-card"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -148,25 +147,16 @@ export function BooksWorkspace({
               {tabBooks.length > 0 ? (
                 <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3">
                   {tabBooks.map((book) => (
-                    <Link
+                    <ItemCard
                       key={book.id}
                       href={`/books/${book.id}`}
-                      className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                    >
-                      <Card className="h-full border border-border ring-0 transition-colors hover:bg-accent/40">
-                        <CardContent className="flex items-center gap-3">
-                          <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
-                            <BookOpenIcon
-                              className="size-4"
-                              aria-hidden="true"
-                            />
-                          </span>
-                          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                            {book.title}
-                          </span>
-                        </CardContent>
-                      </Card>
-                    </Link>
+                      title={book.title}
+                      leading={
+                        <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                          <BookOpenIcon className="size-4" aria-hidden="true" />
+                        </span>
+                      }
+                    />
                   ))}
                 </div>
               ) : null}
