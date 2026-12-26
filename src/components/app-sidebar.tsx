@@ -318,7 +318,7 @@ function ProjectsNav({ projects }: { projects: readonly ProjectItem[] }) {
   return (
     <SidebarGroup>
       <SidebarGroupLabel
-        render={<Link href="/" />}
+        render={<Link href="/projects" />}
         className="transition-colors hover:text-sidebar-foreground"
       >
         Projects

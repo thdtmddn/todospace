@@ -83,7 +83,7 @@ export function SiteHeader({ books = [], projects = [] }: SiteHeaderProps) {
             <>
               <BreadcrumbItem className="min-w-0">
                 <BreadcrumbLink
-                  render={<Link href="/" />}
+                  render={<Link href="/projects" />}
                   className="truncate"
                 >
                   Projects
