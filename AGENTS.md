@@ -92,7 +92,7 @@ Always verify that `npm run lint` and `npm run build` pass before finishing a ta
 ## 6. Git Conventions
 
 - **Remote Repository**: `https://github.com/thdtmddn/todospace.git`
-- **Branches**: Use `main` as the default branch and create feature/fix branches (`feat/...`, `fix/...`) for changes.
+- **Branches**: Commit only on the `main` branch. Do not create feature/fix branches.
 - **Commit Messages**: Follow Conventional Commits:
   - `feat:` New feature
   - `fix:` Bug fix
