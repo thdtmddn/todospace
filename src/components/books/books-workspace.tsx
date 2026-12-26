@@ -16,7 +16,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Tabs,
+  TabsContent,
+  TabsIndicator,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
 
 interface BooksWorkspaceProps {
   initialSubjects: readonly BookSubjectTab[]
@@ -76,28 +82,29 @@ export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
         }}
         className="mt-7 flex min-h-0 w-full flex-1 flex-col gap-6"
       >
-        <div className="flex w-full shrink-0 items-center justify-between gap-4">
+        <div className="flex w-full shrink-0 items-start justify-between gap-4">
           <TabsList
             variant="line"
             aria-label="과목 선택"
-            className="h-auto max-w-full justify-start gap-1 overflow-x-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="max-w-full justify-start gap-1 overflow-x-auto p-0 group-data-horizontal/tabs:h-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {subjects.map((subject) => (
               <TabsTrigger
                 key={subject.id}
                 value={subject.id}
-                className="flex-none cursor-pointer px-4 pt-2 pb-2.5 text-sm font-medium group-data-horizontal/tabs:after:bottom-0"
+                className="h-auto flex-none cursor-pointer px-4 pt-2 pb-3.5 text-sm font-medium"
               >
                 {subject.name}
               </TabsTrigger>
             ))}
+            <TabsIndicator renderBeforeHydration />
           </TabsList>
 
           <Button
             type="button"
             variant="outline"
             size="default"
-            className="shrink-0"
+            className="mt-0.5 shrink-0"
             onClick={() => setAddDialogOpen(true)}
           >
             <PlusIcon aria-hidden="true" />
