@@ -12,6 +12,7 @@ import {
   CalendarIcon,
   CheckIcon,
   ChevronsUpDownIcon,
+  FolderKanbanIcon,
   HomeIcon,
   LogOutIcon,
   MoonIcon,
@@ -23,10 +24,12 @@ import {
   UserIcon,
 } from "lucide-react"
 
+import { createBook, isMissingBooksSchemaError } from "@/lib/books"
 import { requestNewTask } from "@/lib/new-task-request"
 import { createProject } from "@/lib/projects"
 import { createClient } from "@/lib/supabase/client"
-import { DEFAULT_BOOKS } from "@/types/books"
+import type { BookItem, BookSubjectTab } from "@/types/books"
+import type { ProjectItem } from "@/types/project"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
@@ -44,6 +47,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuSub,
@@ -266,7 +271,7 @@ function PrimaryNav() {
   )
 }
 
-function BooksNav() {
+function BooksNav({ books }: { books: readonly BookItem[] }) {
   const pathname = usePathname()
 
   return (
@@ -279,7 +284,7 @@ function BooksNav() {
       </SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          {DEFAULT_BOOKS.map((book) => {
+          {books.map((book) => {
             const href = `/books/${book.id}`
             const isActive = pathname === href
 
@@ -297,6 +302,47 @@ function BooksNav() {
                 >
                   <BookOpenIcon aria-hidden="true" />
                   <span className="truncate">{book.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+function ProjectsNav({ projects }: { projects: readonly ProjectItem[] }) {
+  const pathname = usePathname()
+
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel
+        render={<Link href="/" />}
+        className="transition-colors hover:text-sidebar-foreground"
+      >
+        Projects
+      </SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {projects.map((project) => {
+            const href = `/projects/${project.id}`
+            const isActive = pathname === href
+
+            return (
+              <SidebarMenuItem key={project.id}>
+                <SidebarMenuButton
+                  render={
+                    <Link
+                      href={href}
+                      aria-current={isActive ? "page" : undefined}
+                    />
+                  }
+                  isActive={isActive}
+                  tooltip={project.name}
+                >
+                  <FolderKanbanIcon aria-hidden="true" />
+                  <span className="truncate">{project.name}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )
@@ -434,18 +480,81 @@ function AccountMenu() {
   )
 }
 
-export function AppSidebar() {
+const NO_BOOK_TAB_VALUE = "__none__"
+
+interface AppSidebarProps {
+  initialBooks?: readonly BookItem[]
+  initialBookTabs?: readonly BookSubjectTab[]
+  initialProjects?: readonly ProjectItem[]
+}
+
+export function AppSidebar({
+  initialBooks = [],
+  initialBookTabs = [],
+  initialProjects = [],
+}: AppSidebarProps) {
   const [workspace, setWorkspace] = useState<Workspace>(WORKSPACES[0])
   const [newProjectOpen, setNewProjectOpen] = useState(false)
   const [newProjectName, setNewProjectName] = useState("")
   const [isCreatingProject, setIsCreatingProject] = useState(false)
+  const [newBookOpen, setNewBookOpen] = useState(false)
+  const [newBookTitle, setNewBookTitle] = useState("")
+  const [newBookTabId, setNewBookTabId] = useState<string>(
+    initialBookTabs[0]?.id ?? NO_BOOK_TAB_VALUE
+  )
+  const [isCreatingBook, setIsCreatingBook] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
+
+  const selectedBookTab = initialBookTabs.find(
+    (tab) => tab.id === newBookTabId
+  )
+
+  const handleOpenNewBook = () => {
+    setNewBookTabId(initialBookTabs[0]?.id ?? NO_BOOK_TAB_VALUE)
+    setNewBookOpen(true)
+  }
 
   const handleNewTask = () => {
     requestNewTask()
     if (pathname !== "/calendar") {
       router.push("/calendar")
+    }
+  }
+
+  const handleCreateBook = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const trimmed = newBookTitle.trim()
+    if (!trimmed || isCreatingBook) return
+
+    setIsCreatingBook(true)
+    try {
+      const targetTabId =
+        newBookTabId === NO_BOOK_TAB_VALUE ? null : newBookTabId
+      const created = await createBook(createClient(), {
+        title: trimmed,
+        tabId: targetTabId,
+      })
+      toast.success("새 Book을 만들었습니다", {
+        description: created.tabName
+          ? `${created.title} · ${created.tabName}`
+          : created.title,
+      })
+      setNewBookTitle("")
+      setNewBookOpen(false)
+      router.refresh()
+      router.push(`/books/${created.id}`)
+    } catch (error) {
+      if (isMissingBooksSchemaError(error)) {
+        toast.error("Books DB 테이블이 아직 생성되지 않았습니다", {
+          description:
+            "supabase/migrations/20261226160000_create_book_tabs_and_books.sql을 실행해 주세요.",
+        })
+      } else {
+        toast.error("Book 생성에 실패했습니다")
+      }
+    } finally {
+      setIsCreatingBook(false)
     }
   }
 
@@ -478,7 +587,8 @@ export function AppSidebar() {
 
       <SidebarContent role="navigation" aria-label="주요 메뉴">
         <PrimaryNav />
-        <BooksNav />
+        <BooksNav books={initialBooks} />
+        <ProjectsNav projects={initialProjects} />
       </SidebarContent>
 
       <SidebarFooter>
@@ -500,11 +610,7 @@ export function AppSidebar() {
             variant="outline"
             size="xs"
             className="min-w-0 flex-1"
-            onClick={() =>
-              toast("새 Book", {
-                description: "새 Book 생성 기능이 곧 연결됩니다.",
-              })
-            }
+            onClick={handleOpenNewBook}
           >
             새 Book
           </Button>
@@ -521,6 +627,102 @@ export function AppSidebar() {
         <SidebarSeparator className="mx-0" />
         <AccountMenu />
       </SidebarFooter>
+
+      <Dialog
+        open={newBookOpen}
+        onOpenChange={(open) => {
+          setNewBookOpen(open)
+          if (!open) {
+            setNewBookTitle("")
+          }
+        }}
+      >
+        <DialogContent
+          overlayClassName="bg-black/50 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
+          className="sm:max-w-sm"
+        >
+          <form onSubmit={handleCreateBook} className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>새 Book</DialogTitle>
+              <DialogDescription>
+                책 제목과 소속될 Books 탭을 선택해 주세요.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="new-book-title">책 제목</Label>
+              <Input
+                id="new-book-title"
+                value={newBookTitle}
+                onChange={(event) => setNewBookTitle(event.target.value)}
+                placeholder="예: 개념완성 통합과학2"
+                autoFocus
+                disabled={isCreatingBook}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>소속 탭</Label>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isCreatingBook}
+                      className="w-full justify-between"
+                    />
+                  }
+                >
+                  <span className="truncate">
+                    {selectedBookTab?.name ?? "선택 안 함"}
+                  </span>
+                  <ChevronsUpDownIcon
+                    className="opacity-60"
+                    aria-hidden="true"
+                  />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  side="bottom"
+                  align="start"
+                  className="w-auto min-w-52"
+                >
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Books 탭</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={newBookTabId}
+                      onValueChange={setNewBookTabId}
+                    >
+                      <DropdownMenuRadioItem value={NO_BOOK_TAB_VALUE}>
+                        선택 안 함
+                      </DropdownMenuRadioItem>
+                      {initialBookTabs.map((tab) => (
+                        <DropdownMenuRadioItem key={tab.id} value={tab.id}>
+                          {tab.name}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setNewBookOpen(false)}
+                disabled={isCreatingBook}
+              >
+                취소
+              </Button>
+              <Button
+                type="submit"
+                disabled={!newBookTitle.trim() || isCreatingBook}
+              >
+                생성
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={newProjectOpen}

@@ -1,11 +1,16 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { PlusIcon } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { BookOpenIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import type { BookSubjectTab } from "@/types/books"
+import { createBookTab, isMissingBooksSchemaError } from "@/lib/books"
+import { createClient } from "@/lib/supabase/client"
+import type { BookItem, BookSubjectTab } from "@/types/books"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -25,26 +30,30 @@ import {
 } from "@/components/ui/tabs"
 
 interface BooksWorkspaceProps {
-  initialSubjects: readonly BookSubjectTab[]
+  initialTabs: readonly BookSubjectTab[]
+  initialBooks: readonly BookItem[]
 }
 
-export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
-  const [subjects, setSubjects] = useState<BookSubjectTab[]>(() => [
-    ...initialSubjects,
-  ])
+export function BooksWorkspace({
+  initialTabs,
+  initialBooks,
+}: BooksWorkspaceProps) {
+  const router = useRouter()
+  const [tabs, setTabs] = useState<BookSubjectTab[]>(() => [...initialTabs])
   const [activeTabId, setActiveTabId] = useState<string>(
-    () => initialSubjects[0]?.id ?? ""
+    () => initialTabs[0]?.id ?? ""
   )
   const [addDialogOpen, setAddDialogOpen] = useState(false)
-  const [newSubjectName, setNewSubjectName] = useState("")
+  const [newTabName, setNewTabName] = useState("")
+  const [isCreatingTab, setIsCreatingTab] = useState(false)
 
-  const handleAddSubject = (event: FormEvent<HTMLFormElement>) => {
+  const handleAddTab = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const trimmed = newSubjectName.trim()
-    if (!trimmed) return
+    const trimmed = newTabName.trim()
+    if (!trimmed || isCreatingTab) return
 
-    const exists = subjects.some(
-      (subject) => subject.name.toLowerCase() === trimmed.toLowerCase()
+    const exists = tabs.some(
+      (tab) => tab.name.toLowerCase() === trimmed.toLowerCase()
     )
     if (exists) {
       toast.error("이미 같은 이름의 탭이 있습니다", {
@@ -53,18 +62,32 @@ export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
       return
     }
 
-    const created: BookSubjectTab = {
-      id: `subject-${crypto.randomUUID()}`,
-      name: trimmed,
+    setIsCreatingTab(true)
+    try {
+      const created = await createBookTab(createClient(), {
+        name: trimmed,
+        sortOrder: tabs.length,
+      })
+      setTabs((current) => [...current, created])
+      setActiveTabId(created.id)
+      setNewTabName("")
+      setAddDialogOpen(false)
+      toast.success("새 탭을 추가했습니다", {
+        description: created.name,
+      })
+      router.refresh()
+    } catch (error) {
+      if (isMissingBooksSchemaError(error)) {
+        toast.error("Books DB 테이블이 아직 생성되지 않았습니다", {
+          description:
+            "supabase/migrations/20261226160000_create_book_tabs_and_books.sql을 실행해 주세요.",
+        })
+      } else {
+        toast.error("탭 추가에 실패했습니다")
+      }
+    } finally {
+      setIsCreatingTab(false)
     }
-
-    setSubjects((current) => [...current, created])
-    setActiveTabId(created.id)
-    setNewSubjectName("")
-    setAddDialogOpen(false)
-    toast.success("새 탭을 추가했습니다", {
-      description: trimmed,
-    })
   }
 
   return (
@@ -88,13 +111,13 @@ export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
             aria-label="과목 선택"
             className="max-w-full justify-start gap-1 overflow-x-auto p-0 group-data-horizontal/tabs:h-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {subjects.map((subject) => (
+            {tabs.map((tab) => (
               <TabsTrigger
-                key={subject.id}
-                value={subject.id}
+                key={tab.id}
+                value={tab.id}
                 className="h-auto flex-none cursor-pointer px-4 pt-2 pb-3.5 text-sm font-medium"
               >
-                {subject.name}
+                {tab.name}
               </TabsTrigger>
             ))}
             <TabsIndicator renderBeforeHydration />
@@ -112,14 +135,44 @@ export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
           </Button>
         </div>
 
-        {subjects.map((subject) => (
-          <TabsContent
-            key={subject.id}
-            value={subject.id}
-            aria-label={`${subject.name} 책장`}
-            className="min-h-0 flex-1"
-          />
-        ))}
+        {tabs.map((tab) => {
+          const tabBooks = initialBooks.filter((book) => book.tabId === tab.id)
+
+          return (
+            <TabsContent
+              key={tab.id}
+              value={tab.id}
+              aria-label={`${tab.name} 책장`}
+              className="min-h-0 flex-1 overflow-y-auto"
+            >
+              {tabBooks.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {tabBooks.map((book) => (
+                    <Link
+                      key={book.id}
+                      href={`/books/${book.id}`}
+                      className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <Card className="h-full border border-border ring-0 transition-colors hover:bg-accent/40">
+                        <CardContent className="flex items-center gap-3">
+                          <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                            <BookOpenIcon
+                              className="size-4"
+                              aria-hidden="true"
+                            />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                            {book.title}
+                          </span>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+            </TabsContent>
+          )
+        })}
       </Tabs>
 
       <Dialog
@@ -127,7 +180,7 @@ export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
         onOpenChange={(open) => {
           setAddDialogOpen(open)
           if (!open) {
-            setNewSubjectName("")
+            setNewTabName("")
           }
         }}
       >
@@ -135,7 +188,7 @@ export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
           overlayClassName="bg-black/50 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
           className="sm:max-w-sm"
         >
-          <form onSubmit={handleAddSubject} className="flex flex-col gap-4">
+          <form onSubmit={handleAddTab} className="flex flex-col gap-4">
             <DialogHeader>
               <DialogTitle>새 탭 추가</DialogTitle>
               <DialogDescription>
@@ -146,10 +199,11 @@ export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
               <Label htmlFor="new-book-subject-name">탭 이름</Label>
               <Input
                 id="new-book-subject-name"
-                value={newSubjectName}
-                onChange={(event) => setNewSubjectName(event.target.value)}
+                value={newTabName}
+                onChange={(event) => setNewTabName(event.target.value)}
                 placeholder="예: 세계사, 물리학, 프로그래밍"
                 autoFocus
+                disabled={isCreatingTab}
               />
             </div>
             <DialogFooter>
@@ -157,10 +211,14 @@ export function BooksWorkspace({ initialSubjects }: BooksWorkspaceProps) {
                 type="button"
                 variant="outline"
                 onClick={() => setAddDialogOpen(false)}
+                disabled={isCreatingTab}
               >
                 취소
               </Button>
-              <Button type="submit" disabled={!newSubjectName.trim()}>
+              <Button
+                type="submit"
+                disabled={!newTabName.trim() || isCreatingTab}
+              >
                 추가
               </Button>
             </DialogFooter>

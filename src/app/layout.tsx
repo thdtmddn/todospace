@@ -1,11 +1,13 @@
+import { Suspense } from "react"
 import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import localFont from "next/font/local"
 
-import { AppSidebar } from "@/components/app-sidebar"
-import { SiteHeader } from "@/components/site-header"
+import { AppSidebarServer } from "@/components/app-sidebar-server"
+import { SiteHeaderServer } from "@/components/site-header-server"
 import { ThemeProvider } from "@/components/theme-provider"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "./globals.css"
@@ -53,9 +55,33 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           <TooltipProvider>
             <SidebarProvider className="h-svh min-h-0 overflow-hidden">
-              <AppSidebar />
+              <Suspense
+                fallback={
+                  <aside
+                    aria-hidden="true"
+                    className="bg-sidebar hidden h-svh w-64 shrink-0 flex-col gap-4 p-3 md:flex"
+                  >
+                    <Skeleton className="h-12 w-full rounded-lg" />
+                    <Skeleton className="h-24 w-full rounded-lg" />
+                    <Skeleton className="h-24 w-full rounded-lg" />
+                  </aside>
+                }
+              >
+                <AppSidebarServer />
+              </Suspense>
               <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                <SiteHeader />
+                <Suspense
+                  fallback={
+                    <header
+                      aria-hidden="true"
+                      className="flex h-12 shrink-0 items-center gap-2 border-b px-4"
+                    >
+                      <Skeleton className="h-5 w-36" />
+                    </header>
+                  }
+                >
+                  <SiteHeaderServer />
+                </Suspense>
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   {children}
                 </div>

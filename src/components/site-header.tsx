@@ -3,6 +3,8 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+import type { BookItem } from "@/types/books"
+import type { ProjectItem } from "@/types/project"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -13,7 +15,6 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { getBookById } from "@/types/books"
 
 const PAGE_TITLES: Record<string, string> = {
   "/": "홈",
@@ -21,18 +22,33 @@ const PAGE_TITLES: Record<string, string> = {
   "/books": "Books",
 }
 
-export function SiteHeader() {
+interface SiteHeaderProps {
+  books?: readonly BookItem[]
+  projects?: readonly ProjectItem[]
+}
+
+export function SiteHeader({ books = [], projects = [] }: SiteHeaderProps) {
   const pathname = usePathname()
-  const bookMatch = pathname.startsWith("/books/")
-    ? getBookById(pathname.slice("/books/".length))
-    : undefined
+  const bookId = pathname.startsWith("/books/")
+    ? pathname.slice("/books/".length)
+    : null
+  const projectId = pathname.startsWith("/projects/")
+    ? pathname.slice("/projects/".length)
+    : null
+  const bookMatch = bookId ? books.find((book) => book.id === bookId) : null
+  const projectMatch = projectId
+    ? projects.find((project) => project.id === projectId)
+    : null
+
   const currentTitle =
     PAGE_TITLES[pathname] ??
     (pathname.startsWith("/calendar")
       ? "캘린더"
       : pathname.startsWith("/books")
         ? "Books"
-        : "홈")
+        : pathname.startsWith("/projects")
+          ? "Projects"
+          : "홈")
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
@@ -60,6 +76,23 @@ export function SiteHeader() {
               <BreadcrumbItem className="min-w-0">
                 <BreadcrumbPage className="truncate">
                   {bookMatch.title}
+                </BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          ) : projectMatch ? (
+            <>
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbLink
+                  render={<Link href="/" />}
+                  className="truncate"
+                >
+                  Projects
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbPage className="truncate">
+                  {projectMatch.name}
                 </BreadcrumbPage>
               </BreadcrumbItem>
             </>

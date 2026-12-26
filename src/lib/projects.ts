@@ -1,10 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
+import type { TaskStatus } from "@/types/calendar"
 import type { Database, Tables } from "@/types/database"
 import type { ProjectItem, ProjectProgressSummary } from "@/types/project"
 
 type DbClient = SupabaseClient<Database>
 type ProjectRow = Tables<"projects">
+
+export interface ProjectTaskItem {
+  id: string
+  title: string
+  scheduledDate: string
+  status: TaskStatus
+  description: string
+}
 
 function mapProjectRow(row: ProjectRow): ProjectItem {
   return {
@@ -31,6 +40,51 @@ export async function fetchProjects(supabase: DbClient): Promise<ProjectItem[]> 
   }
 
   return (data ?? []).map(mapProjectRow)
+}
+
+export async function fetchProjectById(
+  supabase: DbClient,
+  projectId: string
+): Promise<ProjectItem | null> {
+  const { data, error } = await supabase
+    .from("projects")
+    .select("*")
+    .eq("id", projectId)
+    .maybeSingle()
+
+  if (error) {
+    if (error.code === "22P02") {
+      return null
+    }
+    throw error
+  }
+
+  return data ? mapProjectRow(data) : null
+}
+
+export async function fetchProjectTasks(
+  supabase: DbClient,
+  projectId: string
+): Promise<ProjectTaskItem[]> {
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("id, title, scheduled_date, status, description")
+    .eq("project_id", projectId)
+    .order("scheduled_date", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+
+  if (error) {
+    throw error
+  }
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    scheduledDate: row.scheduled_date,
+    status: row.status,
+    description: row.description,
+  }))
 }
 
 export async function fetchProjectSummaries(

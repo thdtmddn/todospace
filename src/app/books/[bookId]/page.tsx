@@ -1,34 +1,61 @@
+import { Suspense } from "react"
 import { notFound } from "next/navigation"
 
-import { Badge } from "@/components/reui/badge"
-import { DEFAULT_BOOKS, getBookById, getBookSubjectById } from "@/types/books"
+import { BookTabSelector } from "@/components/books/book-tab-selector"
+import { Skeleton } from "@/components/ui/skeleton"
+import { fetchBookById, fetchBookTabs } from "@/lib/books"
+import { createClient } from "@/lib/supabase/server"
 
-export function generateStaticParams() {
-  return DEFAULT_BOOKS.map((book) => ({
-    bookId: book.id,
-  }))
+function BookDetailSkeleton() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 bg-background px-14 pt-12 pb-8">
+      <div className="flex items-center gap-3">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-5 w-16" />
+      </div>
+    </div>
+  )
 }
 
-export default async function BookDetailPage({
+async function BookDetailSection({
   params,
-}: PageProps<"/books/[bookId]">) {
+}: {
+  params: Promise<{ bookId: string }>
+}) {
   const { bookId } = await params
-  const book = getBookById(bookId)
+  const supabase = await createClient()
+  const [book, tabs] = await Promise.all([
+    fetchBookById(supabase, bookId),
+    fetchBookTabs(supabase),
+  ])
 
   if (!book) {
     notFound()
   }
 
-  const subject = getBookSubjectById(book.subjectId)
-
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background px-14 pt-12 pb-8">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[32px] leading-tight font-bold tracking-tight text-foreground">
           {book.title}
         </h1>
-        {subject ? <Badge variant="outline">{subject.name}</Badge> : null}
+        <BookTabSelector
+          key={`${book.id}:${book.tabId ?? ""}`}
+          bookId={book.id}
+          initialTabId={book.tabId}
+          tabs={tabs}
+        />
       </div>
     </div>
+  )
+}
+
+export default function BookDetailPage({
+  params,
+}: PageProps<"/books/[bookId]">) {
+  return (
+    <Suspense fallback={<BookDetailSkeleton />}>
+      <BookDetailSection params={params} />
+    </Suspense>
   )
 }
