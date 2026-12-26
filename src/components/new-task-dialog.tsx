@@ -30,7 +30,9 @@ export function NewTaskDialog({
 
   const handleSave = async (payload: TaskDetailSavePayload) => {
     const hasContent =
-      payload.title.trim() !== "" || payload.subtasks.length > 0
+      payload.title.trim() !== "" ||
+      payload.description.trim() !== "" ||
+      payload.subtasks.length > 0
     if (!hasContent) return
 
     try {

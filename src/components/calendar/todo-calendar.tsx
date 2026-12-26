@@ -255,7 +255,9 @@ function TodoCalendarInner({
 
       if (payload.id === NEW_TASK_DRAFT_ID) {
         const hasContent =
-          payload.title.trim() !== "" || payload.subtasks.length > 0
+          payload.title.trim() !== "" ||
+          payload.description.trim() !== "" ||
+          payload.subtasks.length > 0
         if (!hasContent) return
 
         const newId = crypto.randomUUID()

@@ -29,11 +29,16 @@ export const TASK_STATUS_COLOR_CLASS_NAME: Record<TaskStatus, string> = {
 function TaskStatusGlyph({
   status,
   compact = false,
+  large = false,
 }: {
   status: TaskStatus
   compact?: boolean
+  large?: boolean
 }) {
-  const iconClass = cn(compact ? "size-2.5" : "size-3", "stroke-[2.5]")
+  const iconClass = cn(
+    compact ? "size-2.5" : large ? "size-4" : "size-3",
+    "stroke-[2.5]"
+  )
 
   return (
     <span
@@ -41,6 +46,7 @@ function TaskStatusGlyph({
       className={cn(
         "flex shrink-0 items-center justify-center border transition-colors",
         compact ? "size-3.5 rounded-[3px]" : "size-4 rounded-[4px]",
+        large && "size-6.5 rounded-full border-2",
         TASK_STATUS_COLOR_CLASS_NAME[status]
       )}
     >
@@ -57,6 +63,8 @@ interface TaskStatusCheckboxProps {
   taskTitle: string
   onStatusChange: (nextStatus: TaskStatus) => void
   compact?: boolean
+  /** 상세설정 창 제목 옆의 큰 원형 모양 */
+  large?: boolean
 }
 
 export function TaskStatusCheckbox({
@@ -64,6 +72,7 @@ export function TaskStatusCheckbox({
   taskTitle,
   onStatusChange,
   compact = false,
+  large = false,
 }: TaskStatusCheckboxProps) {
   return (
     <DropdownMenu>
@@ -76,11 +85,14 @@ export function TaskStatusCheckbox({
             aria-label={`${taskTitle} 상태 변경 (현재: ${TASK_STATUS_LABEL[status]})`}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
-            className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className={cn(
+              "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+              large && "rounded-full"
+            )}
           />
         }
       >
-        <TaskStatusGlyph status={status} compact={compact} />
+        <TaskStatusGlyph status={status} compact={compact} large={large} />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side="bottom"

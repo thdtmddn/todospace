@@ -1,6 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
 import {
   addDays,
   differenceInCalendarDays,
@@ -17,13 +24,13 @@ import { cn } from "cn"
 import {
   CalendarIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   FolderIcon,
   PlusIcon,
   XIcon,
 } from "lucide-react"
 
-import { Badge } from "@/components/reui/badge"
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { Button } from "@/components/ui/button"
@@ -39,27 +46,14 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { Textarea } from "@/components/ui/textarea"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { NEW_TASK_DRAFT_ID } from "@/lib/calendar-tasks"
 import {
   addChildSubtask,
   addRootSubtask,
@@ -77,26 +71,20 @@ import {
 } from "@/types/calendar"
 import type { ProjectItem } from "@/types/project"
 
-const NO_PROJECT_VALUE = "__none__"
-
-const RELATIVE_DAY_LABEL: Record<number, string> = {
-  [-1]: "어제",
-  0: "오늘",
-  1: "내일",
-}
-
-/** "오늘 · 12월 26일", "1월 4일 (월)"처럼 읽기 쉬운 날짜 표시 */
+/** "12월 28일 월요일". 올해가 아니면 연도를 붙인다. */
 function formatTaskDate(date: Date) {
-  const today = new Date()
-  const day = format(
+  return format(
     date,
-    isSameYear(date, today) ? "M월 d일" : "yyyy년 M월 d일",
+    isSameYear(date, new Date()) ? "M월 d일 EEEE" : "yyyy년 M월 d일 EEEE",
     { locale: ko }
   )
-  const relative = RELATIVE_DAY_LABEL[differenceInCalendarDays(date, today)]
-  return relative
-    ? `${relative} · ${day}`
-    : `${day} (${format(date, "EEE", { locale: ko })})`
+}
+
+/** "오늘", "내일", "3일 뒤", "2일 지남" */
+function formatRelativeDay(diff: number) {
+  if (diff === 0) return "오늘"
+  if (diff === 1) return "내일"
+  return diff > 0 ? `${diff}일 뒤` : `${-diff}일 지남`
 }
 
 function getQuickDates() {
@@ -173,34 +161,10 @@ function SubtaskRow({
       open={isExpanded}
       onOpenChange={(open) => onToggleExpand(item.id, open)}
     >
-      <div className="group/subtask flex items-center gap-1.5 rounded-lg px-1 py-1 transition-colors hover:bg-muted/50">
-        {hasChildren ? (
-          <CollapsibleTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={isExpanded ? "하위 작업 접기" : "하위 작업 펼치기"}
-              />
-            }
-          >
-            <ChevronRightIcon
-              aria-hidden="true"
-              className={cn(
-                "transition-transform duration-150",
-                isExpanded && "rotate-90"
-              )}
-            />
-          </CollapsibleTrigger>
-        ) : (
-          <span className="size-6 shrink-0" aria-hidden="true" />
-        )}
-
+      <div className="flex min-h-11 items-center gap-2 border-b border-border/60">
         <TaskStatusCheckbox
           status={item.status}
           taskTitle={item.title || `${depth}단계 하위 작업`}
-          compact
           onStatusChange={(nextStatus) =>
             onUpdateSubtask(item.id, { status: nextStatus })
           }
@@ -216,12 +180,35 @@ function SubtaskRow({
           placeholder={`${depth}단계 하위 작업 입력...`}
           aria-label={`${depth}단계 하위 작업 제목`}
           className={cn(
-            "h-7 min-w-0 flex-1 border-0 bg-transparent px-1.5 text-sm shadow-none focus-visible:ring-1 focus-visible:ring-ring/40 dark:bg-transparent",
+            "h-8 min-w-0 flex-1 border-0 bg-transparent px-1.5 text-sm shadow-none focus-visible:ring-1 focus-visible:ring-ring/40 dark:bg-transparent",
             isDone && "text-muted-foreground line-through"
           )}
         />
 
         <div className="flex shrink-0 items-center gap-0.5">
+          {hasChildren ? (
+            <CollapsibleTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={
+                    isExpanded ? "하위 작업 접기" : "하위 작업 펼치기"
+                  }
+                />
+              }
+            >
+              <ChevronRightIcon
+                aria-hidden="true"
+                className={cn(
+                  "transition-transform duration-150",
+                  isExpanded && "rotate-90"
+                )}
+              />
+            </CollapsibleTrigger>
+          ) : null}
+
           {canAddChild ? (
             <Tooltip>
               <TooltipTrigger
@@ -282,7 +269,7 @@ function SubtaskRow({
 
       {hasChildren ? (
         <CollapsibleContent>
-          <div className="ml-3 flex flex-col gap-0.5 border-l border-border/60 pl-2">
+          <div className="ml-2 flex flex-col border-l border-border/60 pl-4">
             {item.children.map((child) => (
               <SubtaskRow
                 key={child.id}
@@ -301,6 +288,71 @@ function SubtaskRow({
           </div>
         </CollapsibleContent>
       ) : null}
+    </Collapsible>
+  )
+}
+
+interface PropertySectionProps {
+  label: string
+  icon: ReactNode
+  /** 값이 없으면 + 버튼만 보인다. */
+  value: ReactNode
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children: ReactNode
+}
+
+/** 오른쪽 열의 속성 한 칸. 누르면 그 자리에서 선택지가 펼쳐진다. */
+function PropertySection({
+  label,
+  icon,
+  value,
+  open,
+  onOpenChange,
+  children,
+}: PropertySectionProps) {
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={onOpenChange}
+      className="border-b border-border/60"
+    >
+      <CollapsibleTrigger
+        render={
+          <button
+            type="button"
+            className="my-1 flex w-full flex-col gap-0.5 rounded-lg p-3 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
+          />
+        }
+      >
+        <span className="flex min-h-6 items-center justify-between text-[13px] font-medium text-muted-foreground">
+          {label}
+          {value ? null : (
+            <PlusIcon
+              aria-hidden="true"
+              className={cn("size-4.5", open && "rotate-45")}
+            />
+          )}
+        </span>
+        {value ? (
+          <span className="flex min-h-7 items-center gap-3">
+            {icon}
+            <span className="min-w-0 flex-1 text-[15px] font-semibold">
+              {value}
+            </span>
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={cn(
+                "size-4.5 shrink-0 text-muted-foreground",
+                open && "rotate-180"
+              )}
+            />
+          </span>
+        ) : null}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="flex flex-col gap-2.5 px-2 pt-0.5 pb-4">{children}</div>
+      </CollapsibleContent>
     </Collapsible>
   )
 }
@@ -344,7 +396,15 @@ function TaskDetailForm({
   )
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
   const [autoFocusId, setAutoFocusId] = useState<string | null>(null)
-  const [datePopoverOpen, setDatePopoverOpen] = useState(false)
+  const [draftDescription, setDraftDescription] = useState(
+    task.data?.description ?? ""
+  )
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState("")
+  const [openPanel, setOpenPanel] = useState<"project" | "date" | null>(null)
+  const isNewTask = task.id === NEW_TASK_DRAFT_ID
+  const saveLabel = isNewTask ? "작업 추가" : "저장"
+  const dayDiff = differenceInCalendarDays(draftDate, new Date())
+  const isDone = draftStatus === "done"
 
   const subtaskCounts = useMemo(
     () => countSubtasks(draftSubtasks),
@@ -387,6 +447,41 @@ function TaskDetailForm({
     setExpandedIds((current) => ({ ...current, [id]: open }))
   }
 
+  /** 아래 입력칸에 적은 내용을 새 하위 작업으로 붙인 목록 */
+  const withNewSubtask = useCallback(
+    (items: SubtaskItem[]) => {
+      const title = newSubtaskTitle.trim()
+      if (!title) return items
+      return addRootSubtask(items, {
+        ...createSubtaskItem(crypto.randomUUID()),
+        title,
+      })
+    },
+    [newSubtaskTitle]
+  )
+
+  const handleSubmitNewSubtask = () => {
+    setDraftSubtasks(withNewSubtask(draftSubtasks))
+    setNewSubtaskTitle("")
+  }
+
+  const handleNewSubtaskKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (
+      event.key === "Enter" &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault()
+      handleSubmitNewSubtask()
+    }
+  }
+
+  const handleSelectDate = (date: Date) => {
+    setDraftDate(startOfDay(date))
+    setOpenPanel(null)
+  }
+
   const handleSave = useCallback(() => {
     onSave({
       id: task.id,
@@ -395,12 +490,13 @@ function TaskDetailForm({
       status: draftStatus,
       projectId: draftProjectId,
       projectName: selectedProject?.name,
-      description: task.data?.description ?? "",
-      subtasks: normalizeSubtasksForSave(draftSubtasks),
+      description: draftDescription,
+      subtasks: normalizeSubtasksForSave(withNewSubtask(draftSubtasks)),
     })
     onClose()
   }, [
     draftDate,
+    draftDescription,
     draftProjectId,
     draftStatus,
     draftSubtasks,
@@ -408,9 +504,9 @@ function TaskDetailForm({
     onClose,
     onSave,
     selectedProject?.name,
-    task.data?.description,
     task.id,
     task.title,
+    withNewSubtask,
   ])
 
   useEffect(() => {
@@ -424,9 +520,9 @@ function TaskDetailForm({
       }
 
       if (event.key === "Escape") {
-        // Let an open nested popup (menu, date picker) consume Esc first.
+        // Let an open nested popup (status menu) consume Esc first.
         const hasOpenPopup = document.querySelector(
-          '[data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="popover-content"]'
+          '[data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"]'
         )
         if (hasOpenPopup) return
         handleSave()
@@ -448,198 +544,244 @@ function TaskDetailForm({
         설정합니다.
       </DialogDescription>
 
-      <div className="shrink-0 px-6 pt-6 pb-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-center gap-3 pt-1">
-            <TaskStatusCheckbox
-              status={draftStatus}
-              taskTitle={draftTitle || "할 일"}
-              onStatusChange={setDraftStatus}
-            />
-            <Input
-              value={draftTitle}
-              onChange={(event) => setDraftTitle(event.target.value)}
-              placeholder="할 일 제목"
-              aria-label="할 일 제목"
-              autoFocus={task.title === ""}
-              className="h-auto min-w-0 flex-1 border-0 bg-transparent px-0 py-0.5 text-2xl leading-tight font-semibold tracking-tight text-foreground shadow-none focus-visible:ring-0 md:text-[28px] dark:bg-transparent"
-            />
-          </div>
+      <div className="flex shrink-0 items-center gap-4 border-b border-border/60 py-4 pr-4 pl-7">
+        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+          <TaskStatusCheckbox
+            status={draftStatus}
+            taskTitle={draftTitle || "할 일"}
+            large
+            onStatusChange={setDraftStatus}
+          />
+          <Input
+            value={draftTitle}
+            onChange={(event) => setDraftTitle(event.target.value)}
+            placeholder="무엇을 할까요?"
+            aria-label="할 일 제목"
+            autoFocus={task.title === ""}
+            className={cn(
+              "h-auto min-w-0 flex-1 border-0 bg-transparent px-0 py-0.5 text-2xl leading-tight font-semibold tracking-tight shadow-none focus-visible:ring-0 md:text-2xl dark:bg-transparent",
+              isDone && "text-muted-foreground line-through"
+            )}
+          />
+        </div>
 
+        <div className="flex shrink-0 items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  className="size-11 rounded-full text-muted-foreground"
+                  aria-label="취소하고 닫기"
+                  onClick={onClose}
+                />
+              }
+            >
+              <XIcon aria-hidden="true" className="size-5" />
+            </TooltipTrigger>
+            <TooltipContent side="bottom">취소</TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
                   type="button"
                   size="icon-lg"
-                  className="shrink-0 rounded-full"
-                  aria-label="저장하고 닫기"
+                  className="size-11 rounded-full"
+                  aria-label={saveLabel}
+                  disabled={!draftTitle.trim()}
                   onClick={handleSave}
                 />
               }
             >
-              <CheckIcon aria-hidden="true" />
+              <CheckIcon aria-hidden="true" className="size-5" />
             </TooltipTrigger>
-            <TooltipContent side="left">
-              저장하고 닫기 (Ctrl+Enter)
+            <TooltipContent side="bottom">
+              {saveLabel} (Ctrl+Enter)
             </TooltipContent>
           </Tooltip>
         </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2 pl-7">
-          <Popover open={datePopoverOpen} onOpenChange={setDatePopoverOpen}>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full"
-                />
-              }
-            >
-              <CalendarIcon aria-hidden="true" />
-              <span className="tabular-nums">
-                {formatTaskDate(draftDate)}
-              </span>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-auto p-0">
-              <div className="grid grid-cols-2 gap-1 p-2 pb-0">
-                {getQuickDates().map((quick) => (
-                  <Button
-                    key={quick.label}
-                    type="button"
-                    size="sm"
-                    variant={
-                      isSameDay(quick.date, draftDate) ? "secondary" : "ghost"
-                    }
-                    className="justify-between gap-3"
-                    onClick={() => {
-                      setDraftDate(quick.date)
-                      setDatePopoverOpen(false)
-                    }}
-                  >
-                    {quick.label}
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {format(quick.date, "M/d")}
-                    </span>
-                  </Button>
-                ))}
-              </div>
-              <Calendar
-                mode="single"
-                className="mx-auto"
-                selected={draftDate}
-                defaultMonth={draftDate}
-                onSelect={(date) => {
-                  if (date) {
-                    setDraftDate(startOfDay(date))
-                    setDatePopoverOpen(false)
-                  }
-                }}
-                locale={ko}
-              />
-            </PopoverContent>
-          </Popover>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  className="rounded-full"
-                />
-              }
-            >
-              <FolderIcon aria-hidden="true" />
-              <span className="max-w-44 truncate">
-                {selectedProject?.name ?? "프로젝트 선택"}
-              </span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              side="bottom"
-              align="start"
-              className="w-auto min-w-52"
-            >
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>프로젝트</DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={draftProjectId ?? NO_PROJECT_VALUE}
-                  onValueChange={(value) =>
-                    setDraftProjectId(
-                      value === NO_PROJECT_VALUE ? null : value
-                    )
-                  }
-                >
-                  <DropdownMenuRadioItem value={NO_PROJECT_VALUE}>
-                    선택 안 함
-                  </DropdownMenuRadioItem>
-                  {projects.map((project) => (
-                    <DropdownMenuRadioItem
-                      key={project.id}
-                      value={project.id}
-                    >
-                      {project.name}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
-        <div className="flex flex-col gap-5 px-6 pb-6">
-          <section aria-label="하위 작업" className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="-ml-2 text-muted-foreground hover:text-foreground"
-                onClick={handleAddRootSubtask}
-              >
-                <PlusIcon aria-hidden="true" />
-                <span>하위 작업 추가</span>
-              </Button>
+      <div className="flex h-[620px] min-h-0 flex-wrap overflow-y-auto">
+        <div className="flex min-w-0 flex-[999_1_400px] flex-col gap-6 px-7 py-6">
+          <label className="flex flex-col gap-2">
+            <span className="text-[13px] font-medium text-muted-foreground">
+              메모
+            </span>
+            <Textarea
+              rows={3}
+              value={draftDescription}
+              onChange={(event) => setDraftDescription(event.target.value)}
+              placeholder="필요한 내용을 적어 두세요"
+              className="min-h-20 rounded-xl px-3.5 py-3 leading-relaxed"
+            />
+          </label>
 
+          <section aria-label="하위 작업" className="flex flex-col gap-1.5">
+            <div className="flex justify-between text-[13px] font-medium text-muted-foreground">
+              <span>하위 작업</span>
               {subtaskCounts.total > 0 ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">
-                    최대 {MAX_SUBTASK_DEPTH}단계
-                  </span>
-                  <Badge variant="outline">
-                    {subtaskCounts.completed}/{subtaskCounts.total}
-                  </Badge>
-                </div>
+                <span className="tabular-nums">
+                  {subtaskCounts.completed} / {subtaskCounts.total}
+                </span>
               ) : null}
             </div>
 
-            {draftSubtasks.length > 0 ? (
-              <div className="flex flex-col gap-0.5">
-                {draftSubtasks.map((item) => (
-                  <SubtaskRow
-                    key={item.id}
-                    item={item}
-                    depth={1}
-                    parentId={null}
-                    autoFocusId={autoFocusId}
-                    expandedIds={expandedIds}
-                    onToggleExpand={handleToggleExpand}
-                    onUpdateSubtask={handleUpdateSubtask}
-                    onAddChildSubtask={handleAddChildSubtask}
-                    onAddSiblingSubtask={handleAddSiblingSubtask}
-                    onRemoveSubtask={handleRemoveSubtask}
-                  />
-                ))}
-              </div>
-            ) : null}
+            <div className="flex flex-col">
+              {draftSubtasks.map((item) => (
+                <SubtaskRow
+                  key={item.id}
+                  item={item}
+                  depth={1}
+                  parentId={null}
+                  autoFocusId={autoFocusId}
+                  expandedIds={expandedIds}
+                  onToggleExpand={handleToggleExpand}
+                  onUpdateSubtask={handleUpdateSubtask}
+                  onAddChildSubtask={handleAddChildSubtask}
+                  onAddSiblingSubtask={handleAddSiblingSubtask}
+                  onRemoveSubtask={handleRemoveSubtask}
+                />
+              ))}
+            </div>
+
+            <div className="flex min-h-11 items-center gap-3">
+              <PlusIcon
+                aria-hidden="true"
+                className="size-4.5 shrink-0 text-muted-foreground"
+              />
+              <Input
+                value={newSubtaskTitle}
+                onChange={(event) => setNewSubtaskTitle(event.target.value)}
+                onKeyDown={handleNewSubtaskKeyDown}
+                placeholder="하위 작업 추가"
+                aria-label="하위 작업 추가"
+                className="h-9 min-w-0 flex-1 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+              />
+              {newSubtaskTitle.trim() ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleSubmitNewSubtask}
+                >
+                  추가
+                </Button>
+              ) : null}
+            </div>
           </section>
         </div>
-      </ScrollArea>
+
+        <div className="min-w-0 flex-[1_1_312px] bg-background/60 px-4 pt-3 pb-4">
+          <PropertySection
+            label="프로젝트"
+            icon={
+              <FolderIcon
+                aria-hidden="true"
+                className="size-4.5 shrink-0 text-muted-foreground"
+              />
+            }
+            value={
+              selectedProject ? (
+                <span className="block truncate">{selectedProject.name}</span>
+              ) : null
+            }
+            open={openPanel === "project"}
+            onOpenChange={(open) => setOpenPanel(open ? "project" : null)}
+          >
+            <div
+              role="radiogroup"
+              aria-label="프로젝트"
+              className="flex flex-col gap-0.5"
+            >
+              {[{ id: null, name: "없음" }, ...projects].map((project) => {
+                const selected = (selectedProject?.id ?? null) === project.id
+                return (
+                  <Button
+                    key={project.id ?? "none"}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    variant={selected ? "secondary" : "ghost"}
+                    size="lg"
+                    className="justify-between"
+                    onClick={() => {
+                      setDraftProjectId(project.id)
+                      setOpenPanel(null)
+                    }}
+                  >
+                    <span className="truncate">{project.name}</span>
+                    {selected ? <CheckIcon aria-hidden="true" /> : null}
+                  </Button>
+                )
+              })}
+            </div>
+          </PropertySection>
+
+          <PropertySection
+            label="날짜"
+            icon={
+              <CalendarIcon
+                aria-hidden="true"
+                className={cn(
+                  "size-4.5 shrink-0",
+                  dayDiff < 0 ? "text-destructive" : "text-muted-foreground"
+                )}
+              />
+            }
+            value={
+              <>
+                {formatTaskDate(draftDate)}
+                <span
+                  className={cn(
+                    "ml-2 text-[13px] font-normal",
+                    dayDiff < 0 ? "text-destructive" : "text-muted-foreground"
+                  )}
+                >
+                  {formatRelativeDay(dayDiff)}
+                </span>
+              </>
+            }
+            open={openPanel === "date"}
+            onOpenChange={(open) => setOpenPanel(open ? "date" : null)}
+          >
+            <div className="grid grid-cols-4 gap-1.5">
+              {getQuickDates().map((quick) => {
+                const selected = isSameDay(quick.date, draftDate)
+                return (
+                  <Button
+                    key={quick.label}
+                    type="button"
+                    variant={selected ? "default" : "secondary"}
+                    aria-pressed={selected}
+                    className="h-13 flex-col gap-0.5 px-0"
+                    onClick={() => handleSelectDate(quick.date)}
+                  >
+                    <span className="text-[13px] font-semibold">
+                      {quick.label}
+                    </span>
+                    <span className="text-xs font-normal opacity-70">
+                      {format(quick.date, "d일 EEE", { locale: ko })}
+                    </span>
+                  </Button>
+                )
+              })}
+            </div>
+            <Calendar
+              mode="single"
+              required
+              className="mx-auto w-full max-w-xs bg-transparent p-0"
+              classNames={{ root: "w-full" }}
+              selected={draftDate}
+              defaultMonth={draftDate}
+              onSelect={handleSelectDate}
+              locale={ko}
+            />
+          </PropertySection>
+        </div>
+      </div>
     </>
   )
 }
@@ -664,7 +806,7 @@ export function TaskDetailDialog({
       <DialogContent
         showCloseButton={false}
         overlayClassName="bg-black/50 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
-        className="flex max-h-[85vh] min-h-[520px] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg"
+        className="flex max-h-[calc(100vh-2rem)] flex-col gap-0 overflow-hidden rounded-[34px] p-0 sm:max-w-[872px]"
       >
         {task ? (
           <TaskDetailForm
