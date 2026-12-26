@@ -799,10 +799,7 @@ function TaskDetailForm({
               selected={draftDate ?? undefined}
               month={calendarMonth}
               onMonthChange={setCalendarMonth}
-              onSelect={(date) => {
-                handleSelectDate(date)
-                setOpenPanel(null)
-              }}
+              onSelect={handleSelectDate}
               locale={ko}
             />
           </PropertySection>
