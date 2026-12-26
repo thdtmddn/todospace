@@ -186,7 +186,7 @@ export type Database = {
           description: string
           id: string
           project_id: string | null
-          scheduled_date: string
+          scheduled_date: string | null
           sort_order: number
           status: Database["public"]["Enums"]["task_status"]
           title: string
@@ -200,7 +200,7 @@ export type Database = {
           description?: string
           id?: string
           project_id?: string | null
-          scheduled_date?: string
+          scheduled_date?: string | null
           sort_order?: number
           status?: Database["public"]["Enums"]["task_status"]
           title: string
@@ -213,7 +213,7 @@ export type Database = {
           description?: string
           id?: string
           project_id?: string | null
-          scheduled_date?: string
+          scheduled_date?: string | null
           sort_order?: number
           status?: Database["public"]["Enums"]["task_status"]
           title?: string

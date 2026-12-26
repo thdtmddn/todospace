@@ -103,7 +103,8 @@ function getQuickDates() {
 export interface TaskDetailSavePayload {
   id: string
   title: string
-  date: Date
+  /** null이면 날짜 없음 */
+  date: Date | null
   status: TaskStatus
   projectId: string | null
   projectName?: string
@@ -374,7 +375,12 @@ function TaskDetailForm({
   const [draftStatus, setDraftStatus] = useState<TaskStatus>(
     task.data?.status ?? "todo"
   )
-  const [draftDate, setDraftDate] = useState<Date>(() => startOfDay(task.start))
+  const [draftDate, setDraftDate] = useState<Date | null>(() =>
+    task.data?.unscheduled ? null : startOfDay(task.start)
+  )
+  const [calendarMonth, setCalendarMonth] = useState<Date>(
+    () => draftDate ?? new Date()
+  )
   const [draftProjectId, setDraftProjectId] = useState<string | null>(() => {
     if (task.data?.projectId !== undefined) {
       return task.data.projectId
@@ -403,7 +409,9 @@ function TaskDetailForm({
   const [openPanel, setOpenPanel] = useState<"project" | "date" | null>(null)
   const isNewTask = task.id === NEW_TASK_DRAFT_ID
   const saveLabel = isNewTask ? "작업 추가" : "저장"
-  const dayDiff = differenceInCalendarDays(draftDate, new Date())
+  const dayDiff = draftDate
+    ? differenceInCalendarDays(draftDate, new Date())
+    : 0
   const isDone = draftStatus === "done"
 
   const subtaskCounts = useMemo(
@@ -477,16 +485,16 @@ function TaskDetailForm({
     }
   }
 
-  const handleSelectDate = (date: Date) => {
-    setDraftDate(startOfDay(date))
-    setOpenPanel(null)
+  const handleSelectDate = (date: Date | null) => {
+    setDraftDate(date ? startOfDay(date) : null)
+    if (date) setCalendarMonth(date)
   }
 
   const handleSave = useCallback(() => {
     onSave({
       id: task.id,
       title: draftTitle.trim() || task.title,
-      date: startOfDay(draftDate),
+      date: draftDate && startOfDay(draftDate),
       status: draftStatus,
       projectId: draftProjectId,
       projectName: selectedProject?.name,
@@ -732,24 +740,29 @@ function TaskDetailForm({
               />
             }
             value={
-              <>
-                {formatTaskDate(draftDate)}
-                <span
-                  className={cn(
-                    "ml-2 text-[13px] font-normal",
-                    dayDiff < 0 ? "text-destructive" : "text-muted-foreground"
-                  )}
-                >
-                  {formatRelativeDay(dayDiff)}
-                </span>
-              </>
+              draftDate ? (
+                <>
+                  {formatTaskDate(draftDate)}
+                  <span
+                    className={cn(
+                      "ml-2 text-[13px] font-normal",
+                      dayDiff < 0
+                        ? "text-destructive"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {formatRelativeDay(dayDiff)}
+                  </span>
+                </>
+              ) : null
             }
             open={openPanel === "date"}
             onOpenChange={(open) => setOpenPanel(open ? "date" : null)}
           >
             <div className="grid grid-cols-4 gap-1.5">
               {getQuickDates().map((quick) => {
-                const selected = isSameDay(quick.date, draftDate)
+                const selected =
+                  draftDate !== null && isSameDay(quick.date, draftDate)
                 return (
                   <Button
                     key={quick.label}
@@ -769,14 +782,27 @@ function TaskDetailForm({
                 )
               })}
             </div>
+            <Button
+              type="button"
+              variant={draftDate ? "secondary" : "default"}
+              aria-pressed={draftDate === null}
+              size="lg"
+              onClick={() => handleSelectDate(null)}
+            >
+              날짜 없음
+            </Button>
             <Calendar
               mode="single"
               required
               className="mx-auto w-full max-w-xs bg-transparent p-0"
               classNames={{ root: "w-full" }}
-              selected={draftDate}
-              defaultMonth={draftDate}
-              onSelect={handleSelectDate}
+              selected={draftDate ?? undefined}
+              month={calendarMonth}
+              onMonthChange={setCalendarMonth}
+              onSelect={(date) => {
+                handleSelectDate(date)
+                setOpenPanel(null)
+              }}
               locale={ko}
             />
           </PropertySection>

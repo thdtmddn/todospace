@@ -11,7 +11,7 @@ type ProjectRow = Tables<"projects">
 export interface ProjectTaskItem {
   id: string
   title: string
-  scheduledDate: string
+  scheduledDate: string | null
   status: TaskStatus
   description: string
   subtasks: SubtaskItem[]

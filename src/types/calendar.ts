@@ -14,13 +14,16 @@ export interface CalendarTaskData {
   projectId?: string | null
   projectName?: string
   description?: string
+  /** 날짜 없음. 이때 start/end는 자리만 채우며 달력에 그리지 않는다. */
+  unscheduled?: boolean
   subtasks?: SubtaskItem[]
 }
 
 export interface TaskRecord {
   id: string
   title: string
-  scheduledDate: string
+  /** null이면 날짜 없음 */
+  scheduledDate: string | null
   status: TaskStatus
   projectId: string | null
   projectName?: string

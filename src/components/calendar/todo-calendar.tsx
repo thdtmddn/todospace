@@ -249,8 +249,10 @@ function TodoCalendarInner({
 
   const handleSaveTaskDetail = useCallback(
     async (payload: TaskDetailSavePayload) => {
-      const nextStart = startOfDay(payload.date)
+      const unscheduled = payload.date === null
+      const nextStart = startOfDay(payload.date ?? new Date())
       const nextEnd = addDays(nextStart, 1)
+      const nextDate = unscheduled ? null : nextStart
       const previousEvents = events
 
       if (payload.id === NEW_TASK_DRAFT_ID) {
@@ -274,18 +276,19 @@ function TodoCalendarInner({
             projectId: payload.projectId,
             projectName: payload.projectName,
             description: payload.description,
+            unscheduled,
             subtasks: payload.subtasks,
           },
         }
 
         setEvents((current) => [...current, newEvent])
-        setSelectedDate(nextStart)
+        if (!unscheduled) setSelectedDate(nextStart)
 
         try {
           await createTaskWithSubtasks(createClient(), {
             id: newId,
             title,
-            date: nextStart,
+            date: nextDate,
             status: payload.status,
             projectId: payload.projectId,
             description: payload.description,
@@ -315,19 +318,20 @@ function TodoCalendarInner({
                   projectId: payload.projectId,
                   projectName: payload.projectName,
                   description: payload.description,
+                  unscheduled,
                   subtasks: payload.subtasks,
                 },
               }
             : event
         )
       )
-      setSelectedDate(nextStart)
+      if (!unscheduled) setSelectedDate(nextStart)
 
       try {
         await updateTaskWithSubtasks(createClient(), {
           id: payload.id,
           title: nextTitle,
-          date: nextStart,
+          date: nextDate,
           status: payload.status,
           projectId: payload.projectId,
           description: payload.description,
@@ -357,9 +361,32 @@ function TodoCalendarInner({
     const dayStart = startOfDay(selectedDate)
     const dayEnd = addDays(dayStart, 1)
     return events.filter(
-      (event) => event.start < dayEnd && event.end > dayStart
+      (event) =>
+        !event.data?.unscheduled &&
+        event.start < dayEnd &&
+        event.end > dayStart
     )
   }, [events, selectedDate])
+
+  const scheduledEvents = useMemo(
+    () => events.filter((event) => !event.data?.unscheduled),
+    [events]
+  )
+  const unscheduledTasks = useMemo(
+    () => events.filter((event) => event.data?.unscheduled),
+    [events]
+  )
+
+  // 달력에는 날짜 있는 작업만 넘기므로, 돌려받을 때 날짜 없는 작업을 지킨다.
+  const handleCalendarEventsChange = useCallback(
+    (next: CalendarEvent<CalendarTaskData>[]) => {
+      setEvents((current) => [
+        ...next,
+        ...current.filter((event) => event.data?.unscheduled),
+      ])
+    },
+    []
+  )
 
   const completedCount = useMemo(
     () =>
@@ -497,14 +524,28 @@ function TodoCalendarInner({
     [handleMoveTask, handleStatusChange, handleSubtaskStatusChange]
   )
 
+  const renderListTask = (task: CalendarEvent<CalendarTaskData>) => (
+    <TaskCard
+      key={task.id}
+      title={task.title}
+      status={task.data?.status ?? "todo"}
+      projectName={task.data?.projectName}
+      subtasks={task.data?.subtasks}
+      onStatusChange={(nextStatus) =>
+        handleStatusChange(task.id, task.title, nextStatus)
+      }
+      onClick={() => setEditingTaskId(task.id)}
+    />
+  )
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden bg-background px-6 py-5">
       <Card className="flex min-h-0 w-full flex-[3] flex-col overflow-hidden border border-border bg-card/90 py-0 shadow-xl ring-0 backdrop-blur-md">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           <TodoCalendarActionsProvider value={calendarActions}>
             <EventCalendar<CalendarTaskData>
-              events={events}
-              onEventsChange={setEvents}
+              events={scheduledEvents}
+              onEventsChange={handleCalendarEventsChange}
               defaultDate={selectedDate}
               defaultView="month"
               views={["month", "week"]}
@@ -561,7 +602,7 @@ function TodoCalendarInner({
           ) : null}
         </div>
 
-        {selectedDayTasks.length === 0 ? (
+        {selectedDayTasks.length === 0 && unscheduledTasks.length === 0 ? (
           <div className="flex min-h-0 flex-1 items-center justify-center">
             <Empty className="max-w-sm border border-border/60 bg-card/30">
               <EmptyHeader>
@@ -578,21 +619,18 @@ function TodoCalendarInner({
         ) : (
           <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
             <div className="flex flex-col gap-2 pb-2">
-              {selectedDayTasks.map((task) => {
-                return (
-                  <TaskCard
-                    key={task.id}
-                    title={task.title}
-                    status={task.data?.status ?? "todo"}
-                    projectName={task.data?.projectName}
-                    subtasks={task.data?.subtasks}
-                    onStatusChange={(nextStatus) =>
-                      handleStatusChange(task.id, task.title, nextStatus)
-                    }
-                    onClick={() => setEditingTaskId(task.id)}
-                  />
-                )
-              })}
+              {selectedDayTasks.map(renderListTask)}
+              {unscheduledTasks.length > 0 ? (
+                <>
+                  <div className="flex items-center gap-2 px-1 pt-2">
+                    <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                      날짜 없음
+                    </h3>
+                    <Badge variant="outline">{unscheduledTasks.length}</Badge>
+                  </div>
+                  {unscheduledTasks.map(renderListTask)}
+                </>
+              ) : null}
             </div>
           </ScrollArea>
         )}

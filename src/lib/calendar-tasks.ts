@@ -50,7 +50,9 @@ export function createDraftCalendarTask(
 export function taskRecordToCalendarEvent(
   record: TaskRecord
 ): CalendarEvent<CalendarTaskData> {
-  const start = parseDateKey(record.scheduledDate)
+  const start = record.scheduledDate
+    ? parseDateKey(record.scheduledDate)
+    : startOfDay(new Date())
 
   return {
     id: record.id,
@@ -64,6 +66,7 @@ export function taskRecordToCalendarEvent(
       projectId: record.projectId,
       projectName: record.projectName,
       description: record.description,
+      unscheduled: record.scheduledDate === null,
       subtasks: record.subtasks,
     },
   }
@@ -283,7 +286,7 @@ export async function syncTaskSubtasks(
 export interface SaveTaskInput {
   id: string
   title: string
-  date: Date
+  date: Date | null
   status: TaskStatus
   projectId: string | null
   description: string
@@ -299,7 +302,7 @@ export async function createTaskWithSubtasks(
     title: input.title.trim() || "제목 없는 할 일",
     description: input.description,
     status: input.status,
-    scheduled_date: formatDateKey(input.date),
+    scheduled_date: input.date ? formatDateKey(input.date) : null,
     project_id: input.projectId,
     completed_at: input.status === "done" ? new Date().toISOString() : null,
   })
@@ -321,7 +324,7 @@ export async function updateTaskWithSubtasks(
       title: input.title.trim() || "제목 없는 할 일",
       description: input.description,
       status: input.status,
-      scheduled_date: formatDateKey(input.date),
+      scheduled_date: input.date ? formatDateKey(input.date) : null,
       project_id: input.projectId,
       completed_at: input.status === "done" ? new Date().toISOString() : null,
     })
