@@ -51,7 +51,8 @@ function DialogContent({
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay className={overlayClassName} />
+      {/* 모바일 사이드바(Sheet) 안에서 연 팝업은 중첩으로 취급돼 배경이 빠진다. */}
+      <DialogOverlay className={overlayClassName} forceRender />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
