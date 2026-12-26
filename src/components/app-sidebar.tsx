@@ -26,6 +26,7 @@ import {
 import { requestNewTask } from "@/lib/new-task-request"
 import { createProject } from "@/lib/projects"
 import { createClient } from "@/lib/supabase/client"
+import { DEFAULT_BOOKS } from "@/types/books"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
@@ -113,12 +114,6 @@ const NAV_ITEMS: NavItem[] = [
     label: "캘린더",
     href: "/calendar",
     icon: <CalendarIcon aria-hidden="true" />,
-  },
-  {
-    id: "books",
-    label: "Books",
-    href: "/books",
-    icon: <BookOpenIcon aria-hidden="true" />,
   },
 ]
 
@@ -261,6 +256,47 @@ function PrimaryNav() {
                 >
                   {item.icon}
                   <span>{item.label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+function BooksNav() {
+  const pathname = usePathname()
+
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel
+        render={<Link href="/books" />}
+        className="transition-colors hover:text-sidebar-foreground"
+      >
+        Books
+      </SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {DEFAULT_BOOKS.map((book) => {
+            const href = `/books/${book.id}`
+            const isActive = pathname === href
+
+            return (
+              <SidebarMenuItem key={book.id}>
+                <SidebarMenuButton
+                  render={
+                    <Link
+                      href={href}
+                      aria-current={isActive ? "page" : undefined}
+                    />
+                  }
+                  isActive={isActive}
+                  tooltip={book.title}
+                >
+                  <BookOpenIcon aria-hidden="true" />
+                  <span className="truncate">{book.title}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )
@@ -442,6 +478,7 @@ export function AppSidebar() {
 
       <SidebarContent role="navigation" aria-label="주요 메뉴">
         <PrimaryNav />
+        <BooksNav />
       </SidebarContent>
 
       <SidebarFooter>

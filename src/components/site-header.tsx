@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { getBookById } from "@/types/books"
 
 const PAGE_TITLES: Record<string, string> = {
   "/": "홈",
@@ -22,6 +23,9 @@ const PAGE_TITLES: Record<string, string> = {
 
 export function SiteHeader() {
   const pathname = usePathname()
+  const bookMatch = pathname.startsWith("/books/")
+    ? getBookById(pathname.slice("/books/".length))
+    : undefined
   const currentTitle =
     PAGE_TITLES[pathname] ??
     (pathname.startsWith("/calendar")
@@ -42,9 +46,28 @@ export function SiteHeader() {
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{currentTitle}</BreadcrumbPage>
-          </BreadcrumbItem>
+          {bookMatch ? (
+            <>
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbLink
+                  render={<Link href="/books" />}
+                  className="truncate"
+                >
+                  Books
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbPage className="truncate">
+                  {bookMatch.title}
+                </BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          ) : (
+            <BreadcrumbItem>
+              <BreadcrumbPage>{currentTitle}</BreadcrumbPage>
+            </BreadcrumbItem>
+          )}
         </BreadcrumbList>
       </Breadcrumb>
     </header>
