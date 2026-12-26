@@ -30,11 +30,15 @@ import {
 
 import { createDraftCalendarTask } from "@/lib/calendar-tasks"
 import { requestNewTask } from "@/lib/new-task-request"
-import type { BookItem } from "@/types/books"
+import type { BookItem, BookSubjectTab } from "@/types/books"
 import type { CalendarTaskData } from "@/types/calendar"
 import type { ProjectItem } from "@/types/project"
 import { NewTaskDialog } from "@/components/new-task-dialog"
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
+import {
+  NewBookAction,
+  NewProjectAction,
+} from "@/components/sidebar-create-actions"
 import { SidebarItemMenu } from "@/components/sidebar-item-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -272,17 +276,26 @@ function PrimaryNav() {
   )
 }
 
-function BooksNav({ books }: { books: readonly BookItem[] }) {
+function BooksNav({
+  books,
+  bookTabs,
+}: {
+  books: readonly BookItem[]
+  bookTabs: readonly BookSubjectTab[]
+}) {
   const pathname = usePathname()
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel
-        render={<Link href="/books" />}
-        className="transition-colors hover:text-sidebar-foreground"
-      >
-        Books
-      </SidebarGroupLabel>
+      <div className="group/header relative">
+        <SidebarGroupLabel
+          render={<Link href="/books" />}
+          className="transition-colors hover:text-sidebar-foreground"
+        >
+          Books
+        </SidebarGroupLabel>
+        <NewBookAction bookTabs={bookTabs} />
+      </div>
       <SidebarGroupContent>
         <SidebarMenu>
           {books.map((book) => {
@@ -323,12 +336,15 @@ function ProjectsNav({ projects }: { projects: readonly ProjectItem[] }) {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel
-        render={<Link href="/projects" />}
-        className="transition-colors hover:text-sidebar-foreground"
-      >
-        Projects
-      </SidebarGroupLabel>
+      <div className="group/header relative">
+        <SidebarGroupLabel
+          render={<Link href="/projects" />}
+          className="transition-colors hover:text-sidebar-foreground"
+        >
+          Projects
+        </SidebarGroupLabel>
+        <NewProjectAction />
+      </div>
       <SidebarGroupContent>
         <SidebarMenu>
           {projects.map((project) => {
@@ -493,11 +509,13 @@ function AccountMenu() {
 
 interface AppSidebarProps {
   initialBooks?: readonly BookItem[]
+  initialBookTabs?: readonly BookSubjectTab[]
   initialProjects?: readonly ProjectItem[]
 }
 
 export function AppSidebar({
   initialBooks = [],
+  initialBookTabs = [],
   initialProjects = [],
 }: AppSidebarProps) {
   const [workspace, setWorkspace] = useState<Workspace>(WORKSPACES[0])
@@ -530,7 +548,7 @@ export function AppSidebar({
 
       <SidebarContent role="navigation" aria-label="주요 메뉴">
         <PrimaryNav />
-        <BooksNav books={initialBooks} />
+        <BooksNav books={initialBooks} bookTabs={initialBookTabs} />
         <ProjectsNav projects={initialProjects} />
       </SidebarContent>
 
