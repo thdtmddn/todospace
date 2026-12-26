@@ -79,6 +79,29 @@ todospace/
 
 ## 5. Development Commands & Verification
 
+### Before Starting Any Task: Check the Servers
+Check that all of these are running, and start whatever is not:
+
+| Order | Server | Check | Start |
+|---|---|---|---|
+| 1 | Docker Desktop | `docker info` | Launch Docker Desktop |
+| 2 | Local Supabase (API `:54321`, Studio `:54323`) | `npx supabase status` | `npm run db:start` |
+| 3 | Next.js dev server | `http://localhost:3000` responds | `npm run dev` |
+
+Only one dev server can run per folder, so reuse one that is already running.
+
+### Environments
+| Environment | Branch | Env variables | Database |
+|---|---|---|---|
+| Development | `main` | `.env.local` | Local Supabase (Docker) |
+| Production (real use) | `publish` | Vercel project settings (Production) | Cloud Supabase project `todospace` |
+
+- Never point `.env.local` at the production database.
+- Deploy only when the user asks: `git push origin main:publish`.
+- Schema changes go in `supabase/migrations/`. Apply a new migration to the production database before deploying code that depends on it.
+
+### Commands
+
 ```bash
 npm run dev      # Start local dev server (http://localhost:3000)
 npm run lint     # Run ESLint checks
@@ -92,7 +115,7 @@ Always verify that `npm run lint` and `npm run build` pass before finishing a ta
 ## 6. Git Conventions
 
 - **Remote Repository**: `https://github.com/thdtmddn/todospace.git`
-- **Branches**: Commit only on the `main` branch. Do not create feature/fix branches.
+- **Branches**: Commit only on the `main` branch. Do not create feature/fix branches. `publish` is the deployment branch: never commit on it directly (see Environments).
 - **Commit Messages**: Follow Conventional Commits:
   - `feat:` New feature
   - `fix:` Bug fix

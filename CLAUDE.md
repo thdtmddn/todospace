@@ -6,13 +6,15 @@ Product goals, tech stack, coding/Supabase rules and Git conventions live in AGE
 
 @AGENTS.md
 
+**Before starting any task, check that Docker Desktop, the local Supabase stack and the dev server are all running, and start whatever is not** (see "Before Starting Any Task" in AGENTS.md). Development uses the local database; only the `publish` deployment uses the production one.
+
 ## Commands
 
 Beyond the `dev` / `lint` / `build` scripts listed in AGENTS.md:
 
 ```bash
 npm install
-cp .env.example .env.local          # then fill in the Supabase URL and publishable key
+cp .env.example .env.local          # then fill in the local Supabase URL and publishable key
 npx eslint src/lib/books.ts         # lint a single file
 npx next typegen && npx tsc --noEmit  # type check without a full build
 ```
@@ -45,7 +47,7 @@ There is no test framework or test script, so there is no way to run a single te
 
 ### Database
 
-- `supabase/migrations/` only creates `books` and `book_tabs`. The `projects`, `tasks` and `subtasks` tables and the `task_status` enum have no migration here; `src/types/database.ts` is the only record of their shape in the repo.
+- `supabase/migrations/` creates every table: `projects`, `tasks`, `subtasks` and the `task_status` enum, then `books` and `book_tabs`. Keep `src/types/database.ts` in step with it.
 - The app has no sign-in yet. Rows are written with `user_id = null`, and the books migration lets `anon` read and write those rows as a temporary preview policy.
 - Books reads fall back to `DEFAULT_BOOKS` / `DEFAULT_BOOK_SUBJECTS` when the tables are missing, so seeing that data does not prove the database is connected.
 
