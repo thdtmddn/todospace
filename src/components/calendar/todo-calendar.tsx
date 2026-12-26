@@ -186,6 +186,13 @@ function TodoCalendarInner({
   const [events, setEvents] = useState<CalendarEvent<CalendarTaskData>[]>(() =>
     initialTasks.map(taskRecordToCalendarEvent)
   )
+  // 캘린더는 화면을 벗어나도 유지되므로, 다른 화면에서 바꾼 내용은
+  // 새 initialTasks가 내려올 때 다시 반영한다.
+  const [syncedTasks, setSyncedTasks] = useState(initialTasks)
+  if (syncedTasks !== initialTasks) {
+    setSyncedTasks(initialTasks)
+    setEvents(initialTasks.map(taskRecordToCalendarEvent))
+  }
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
 
   const isCreatingTask = useSyncExternalStore(

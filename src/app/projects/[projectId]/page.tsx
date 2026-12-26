@@ -3,9 +3,9 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { CalendarCheck2Icon } from "lucide-react"
 
+import { ProjectTaskList } from "@/components/projects/project-task-list"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import {
   Empty,
   EmptyContent,
@@ -18,17 +18,6 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { fetchProjectById, fetchProjectTasks } from "@/lib/projects"
 import { createClient } from "@/lib/supabase/server"
-import { TASK_STATUS_LABEL, type TaskStatus } from "@/types/calendar"
-
-const STATUS_BADGE_VARIANT: Record<
-  TaskStatus,
-  "outline" | "info-light" | "warning-light" | "success-light"
-> = {
-  todo: "outline",
-  in_progress: "info-light",
-  in_review: "warning-light",
-  done: "success-light",
-}
 
 function ProjectDetailSkeleton() {
   return (
@@ -101,31 +90,7 @@ async function ProjectDetailSection({
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1 overflow-hidden">
-          <div className="flex flex-col gap-2 pr-3 pb-4">
-            {tasks.map((task) => (
-              <Card key={task.id} size="sm" className="border border-border ring-0">
-                <CardContent className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span
-                      className={
-                        task.status === "done"
-                          ? "truncate text-sm font-medium text-muted-foreground line-through"
-                          : "truncate text-sm font-medium text-foreground"
-                      }
-                    >
-                      {task.title}
-                    </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {task.scheduledDate}
-                    </span>
-                  </div>
-                  <Badge variant={STATUS_BADGE_VARIANT[task.status]}>
-                    {TASK_STATUS_LABEL[task.status]}
-                  </Badge>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <ProjectTaskList tasks={tasks} />
         </ScrollArea>
       )}
     </div>

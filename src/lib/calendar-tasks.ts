@@ -160,10 +160,36 @@ function flattenSubtasksForSync(
   return rows
 }
 
+/** 작업 id별 하위 작업 트리. taskIds를 주지 않으면 전체를 읽는다. */
+export async function fetchSubtaskTrees(
+  supabase: DbClient,
+  taskIds?: string[]
+): Promise<Map<string, SubtaskItem[]>> {
+  let query = supabase
+    .from("subtasks")
+    .select(
+      "id, task_id, parent_id, title, status, depth, sort_order, created_at"
+    )
+    .order("depth", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+
+  if (taskIds) {
+    query = query.in("task_id", taskIds)
+  }
+
+  const { data, error } = await query
+  if (error) {
+    throw error
+  }
+
+  return buildSubtaskTrees(data ?? [])
+}
+
 export async function fetchTaskRecords(
   supabase: DbClient
 ): Promise<TaskRecord[]> {
-  const [tasksResult, subtasksResult] = await Promise.all([
+  const [tasksResult, subtaskTrees] = await Promise.all([
     supabase
       .from("tasks")
       .select(
@@ -172,24 +198,12 @@ export async function fetchTaskRecords(
       .order("scheduled_date", { ascending: true })
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
-    supabase
-      .from("subtasks")
-      .select(
-        "id, task_id, parent_id, title, status, depth, sort_order, created_at"
-      )
-      .order("depth", { ascending: true })
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true }),
+    fetchSubtaskTrees(supabase),
   ])
 
   if (tasksResult.error) {
     throw tasksResult.error
   }
-  if (subtasksResult.error) {
-    throw subtasksResult.error
-  }
-
-  const subtaskTrees = buildSubtaskTrees(subtasksResult.data ?? [])
 
   return (tasksResult.data ?? []).map((row) => {
     const project = Array.isArray(row.projects)

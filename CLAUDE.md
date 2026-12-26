@@ -33,7 +33,7 @@ There is no test framework or test script, so there is no way to run a single te
 `next.config.ts` enables `cacheComponents` and `partialPrefetching`:
 
 - Data that depends on cookies, params or Supabase must be awaited inside a `<Suspense>` boundary. Pages follow a `Page` → `Suspense` (skeleton) → async `*Section` pattern.
-- Routes you navigate away from are kept mounted (React `<Activity>`), so client state survives navigation and `router.refresh()`. State seeded from props does not resync by itself: the Books pages force a remount with a `key` built from the data, while the calendar keeps its own `events` state as the source of truth.
+- Routes you navigate away from are kept mounted (React `<Activity>`), so client state survives navigation and `router.refresh()`. State seeded from props does not resync by itself: the Books pages force a remount with a `key` built from the data, while the calendar keeps its own `events` state for optimistic updates and resets it when a new `initialTasks` arrives.
 
 ### Calendar
 

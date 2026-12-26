@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import type { TaskStatus } from "@/types/calendar"
+import { fetchSubtaskTrees } from "@/lib/calendar-tasks"
+import type { SubtaskItem, TaskStatus } from "@/types/calendar"
 import type { Database, Tables } from "@/types/database"
 import type { ProjectItem, ProjectProgressSummary } from "@/types/project"
 
@@ -13,6 +14,7 @@ export interface ProjectTaskItem {
   scheduledDate: string
   status: TaskStatus
   description: string
+  subtasks: SubtaskItem[]
 }
 
 function mapProjectRow(row: ProjectRow): ProjectItem {
@@ -78,12 +80,19 @@ export async function fetchProjectTasks(
     throw error
   }
 
-  return (data ?? []).map((row) => ({
+  const rows = data ?? []
+  const subtaskTrees = await fetchSubtaskTrees(
+    supabase,
+    rows.map((row) => row.id)
+  )
+
+  return rows.map((row) => ({
     id: row.id,
     title: row.title,
     scheduledDate: row.scheduled_date,
     status: row.status,
     description: row.description,
+    subtasks: subtaskTrees.get(row.id) ?? [],
   }))
 }
 
