@@ -31,13 +31,15 @@ function TaskStatusGlyph({
   status,
   compact = false,
   large = false,
+  touch = false,
 }: {
   status: TaskStatus
   compact?: boolean
   large?: boolean
+  touch?: boolean
 }) {
   const iconClass = cn(
-    compact ? "size-2.5" : large ? "size-4" : "size-3",
+    compact ? "size-2.5" : large ? "size-4" : touch ? "size-3.5" : "size-3",
     "stroke-[2.5]"
   )
 
@@ -47,8 +49,11 @@ function TaskStatusGlyph({
       className={cn(
         "flex shrink-0 items-center justify-center border transition-colors",
         compact ? "size-3.5 rounded-[3px]" : "size-4 rounded-[4px]",
+        touch && "size-5 rounded-[5px]",
         large && "size-6.5 rounded-full border-2",
-        TASK_STATUS_COLOR_CLASS_NAME[status]
+        TASK_STATUS_COLOR_CLASS_NAME[status],
+        // 밝은 테마와 색이 깔린 줄에서도 빈 칸이 보이게 한다.
+        touch && status === "todo" && "border-muted-foreground/50"
       )}
     >
       {status === "done" ? <CheckIcon className={iconClass} /> : null}
@@ -66,6 +71,8 @@ interface TaskStatusCheckboxProps {
   compact?: boolean
   /** 상세설정 창 제목 옆의 큰 원형 모양 */
   large?: boolean
+  /** 손가락용. 모양을 키우고 누르는 영역을 44px로 넓힌다. */
+  touch?: boolean
 }
 
 export function TaskStatusCheckbox({
@@ -74,6 +81,7 @@ export function TaskStatusCheckbox({
   onStatusChange,
   compact = false,
   large = false,
+  touch = false,
 }: TaskStatusCheckboxProps) {
   return (
     <DropdownMenu>
@@ -88,12 +96,21 @@ export function TaskStatusCheckbox({
             onClick={(event) => event.stopPropagation()}
             className={cn(
               "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-              large && "rounded-full"
+              large && "rounded-full",
+              touch &&
+                (large
+                  ? "relative after:absolute after:-inset-[9px]"
+                  : "relative after:absolute after:-inset-3")
             )}
           />
         }
       >
-        <TaskStatusGlyph status={status} compact={compact} large={large} />
+        <TaskStatusGlyph
+          status={status}
+          compact={compact}
+          large={large}
+          touch={touch}
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side="bottom"

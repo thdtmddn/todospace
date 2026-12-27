@@ -36,6 +36,16 @@ type TaskContextMenuProps = {
   | { kind: "subtask" }
 )
 
+/** 우클릭 메뉴와 모바일 메뉴가 함께 쓰는 이동할 날짜 */
+export function getMoveTargets(today: Date) {
+  return [
+    { label: "오늘로", date: today, icon: CalendarIcon },
+    { label: "내일로", date: addDays(today, 1), icon: CalendarArrowUpIcon },
+    { label: "다음 주로", date: nextMonday(today), icon: CalendarPlusIcon },
+    { label: "날짜 없애기", date: null, icon: CalendarOffIcon },
+  ]
+}
+
 /** 메뉴가 열릴 때 그려지므로 '오늘'은 그때 기준이다. */
 function MoveItems({
   scheduledDate,
@@ -44,13 +54,7 @@ function MoveItems({
   scheduledDate: string | null
   onMove: (date: Date | null) => void
 }) {
-  const today = startOfDay(new Date())
-  const targets = [
-    { label: "오늘로", date: today, icon: CalendarIcon },
-    { label: "내일로", date: addDays(today, 1), icon: CalendarArrowUpIcon },
-    { label: "다음 주로", date: nextMonday(today), icon: CalendarPlusIcon },
-    { label: "날짜 없애기", date: null, icon: CalendarOffIcon },
-  ]
+  const targets = getMoveTargets(startOfDay(new Date()))
 
   return targets.map(({ label, date, icon: Icon }) => (
     <ContextMenuItem

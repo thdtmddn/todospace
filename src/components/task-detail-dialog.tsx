@@ -1,23 +1,15 @@
 "use client"
 
 import {
-  useCallback,
   useEffect,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
 } from "react"
-import {
-  differenceInCalendarDays,
-  format,
-  isSameYear,
-  startOfDay,
-} from "date-fns"
-import { ko } from "date-fns/locale"
+import { differenceInCalendarDays } from "date-fns"
 import { cn } from "cn"
 import {
   CalendarClockIcon,
@@ -53,45 +45,23 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { NEW_TASK_DRAFT_ID } from "@/lib/calendar-tasks"
-import { formatDateKey, parseDateKey } from "@/lib/date-key"
 import {
-  addChildSubtask,
-  addRootSubtask,
-  applyStatusChange,
-  countSubtasks,
-  createSubtaskItem,
-  normalizeSubtasksForSave,
-  reconcileTaskTree,
-  removeSubtask,
-  updateSubtask,
-} from "@/lib/subtasks"
+  formatRelativeDay,
+  formatTaskDate,
+  useTaskDetailForm,
+  type TaskDetailSavePayload,
+} from "@/hooks/use-task-detail-form"
 import {
   MAX_SUBTASK_DEPTH,
   TASK_PRIORITY_LABEL,
   TASK_PRIORITY_OPTIONS,
   type CalendarTaskData,
   type SubtaskItem,
-  type TaskPriority,
   type TaskStatus,
 } from "@/types/calendar"
 import type { ProjectItem } from "@/types/project"
 
-/** "12월 28일 월요일". 올해가 아니면 연도를 붙인다. */
-function formatTaskDate(date: Date) {
-  return format(
-    date,
-    isSameYear(date, new Date()) ? "M월 d일 EEEE" : "yyyy년 M월 d일 EEEE",
-    { locale: ko }
-  )
-}
-
-/** "오늘", "내일", "3일 뒤", "2일 지남" */
-function formatRelativeDay(diff: number) {
-  if (diff === 0) return "오늘"
-  if (diff === 1) return "내일"
-  return diff > 0 ? `${diff}일 뒤` : `${-diff}일 지남`
-}
+export type { TaskDetailSavePayload }
 
 /** 오른쪽 열에 보이는 날짜 값 */
 function DateValue({ date, overdue }: { date: Date; overdue: boolean }) {
@@ -108,43 +78,6 @@ function DateValue({ date, overdue }: { date: Date; overdue: boolean }) {
       </span>
     </>
   )
-}
-
-export interface TaskDetailSavePayload {
-  id: string
-  title: string
-  /** null이면 날짜 없음 */
-  date: Date | null
-  status: TaskStatus
-  projectId: string | null
-  projectName?: string
-  description: string
-  priority: TaskPriority
-  /** yyyy-MM-dd, null이면 마감일 없음 */
-  dueDate: string | null
-  subtasks: SubtaskItem[]
-}
-
-/** 저장할 내용이 같은지 비교하기 위한 값 */
-function toCompareKey(payload: TaskDetailSavePayload) {
-  const subtasks = (items: SubtaskItem[]): unknown[] =>
-    items.map((item) => [
-      item.id,
-      item.title,
-      item.status,
-      subtasks(item.children),
-    ])
-
-  return JSON.stringify([
-    payload.title,
-    payload.date && formatDateKey(payload.date),
-    payload.status,
-    payload.projectId,
-    payload.description,
-    payload.priority,
-    payload.dueDate,
-    subtasks(payload.subtasks),
-  ])
 }
 
 interface SubtaskRowProps {
@@ -409,135 +342,42 @@ function TaskDetailForm({
   onClose,
   ref,
 }: TaskDetailFormProps) {
-  const [draftTitle, setDraftTitle] = useState(task.title)
-  const [draftStatus, setDraftStatus] = useState<TaskStatus>(
-    task.data?.status ?? "todo"
-  )
-  const [draftDate, setDraftDate] = useState<Date | null>(() =>
-    task.data?.unscheduled ? null : startOfDay(task.start)
-  )
-  const [draftProjectId, setDraftProjectId] = useState<string | null>(() => {
-    if (task.data?.projectId !== undefined) {
-      return task.data.projectId
-    }
-    if (task.data?.projectName) {
-      return (
-        projects.find((project) => project.name === task.data?.projectName)
-          ?.id ?? null
-      )
-    }
-    return null
-  })
-  const selectedProject = useMemo(
-    () => projects.find((project) => project.id === draftProjectId),
-    [projects, draftProjectId]
-  )
-  const [draftSubtasks, setDraftSubtasks] = useState<SubtaskItem[]>(
-    task.data?.subtasks ?? []
-  )
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
-  const [autoFocusId, setAutoFocusId] = useState<string | null>(null)
-  const [draftDescription, setDraftDescription] = useState(
-    task.data?.description ?? ""
-  )
-  const [newSubtaskTitle, setNewSubtaskTitle] = useState("")
-  const [draftPriority, setDraftPriority] = useState<TaskPriority>(
-    task.data?.priority ?? "none"
-  )
-  const [draftDueDate, setDraftDueDate] = useState<string | null>(
-    task.data?.dueDate ?? null
-  )
+  const {
+    saveLabel,
+    isDone,
+    status: draftStatus,
+    title: draftTitle,
+    setTitle: setDraftTitle,
+    description: draftDescription,
+    setDescription: setDraftDescription,
+    date: draftDate,
+    setDate: setDraftDate,
+    dueDate,
+    setDueDate,
+    dateOverdue,
+    dueOverdue,
+    setProjectId: setDraftProjectId,
+    selectedProject,
+    priority: draftPriority,
+    setPriority: setDraftPriority,
+    subtasks: draftSubtasks,
+    subtaskCounts,
+    autoFocusId,
+    expandedIds,
+    toggleExpand: handleToggleExpand,
+    changeStatus: handleStatusChange,
+    changeSubtaskTitle: handleSubtaskTitleChange,
+    addChildSubtask: handleAddChildSubtask,
+    addSiblingSubtask: handleAddSiblingSubtask,
+    removeSubtask: handleRemoveSubtask,
+    newSubtaskTitle,
+    setNewSubtaskTitle,
+    submitNewSubtask: handleSubmitNewSubtask,
+    close: handleClose,
+  } = useTaskDetailForm({ task, projects, onSave, onClose })
   const [openPanel, setOpenPanel] = useState<
     "project" | "date" | "due" | "priority" | null
   >(null)
-  // 열었을 때의 내용. 이것과 같으면 저장하지 않는다.
-  const [original] = useState<TaskDetailSavePayload>(() => ({
-    id: task.id,
-    title: task.title.trim(),
-    date: draftDate,
-    status: draftStatus,
-    projectId: draftProjectId,
-    description: draftDescription,
-    priority: draftPriority,
-    dueDate: draftDueDate,
-    subtasks: normalizeSubtasksForSave(draftSubtasks),
-  }))
-  const closedRef = useRef(false)
-  const isNewTask = task.id === NEW_TASK_DRAFT_ID
-  const saveLabel = isNewTask ? "작업 추가" : "저장"
-  const dayDiff = draftDate
-    ? differenceInCalendarDays(draftDate, new Date())
-    : 0
-  const dueDate = draftDueDate ? parseDateKey(draftDueDate) : null
-  const dueDiff = dueDate ? differenceInCalendarDays(dueDate, new Date()) : 0
-  const isDone = draftStatus === "done"
-
-  const subtaskCounts = useMemo(
-    () => countSubtasks(draftSubtasks),
-    [draftSubtasks]
-  )
-
-  const handleAddRootSubtask = () => {
-    const newItem = createSubtaskItem(crypto.randomUUID())
-    setDraftSubtasks((current) => addRootSubtask(current, newItem))
-    setAutoFocusId(newItem.id)
-  }
-
-  const handleAddChildSubtask = (parentId: string) => {
-    const newItem = createSubtaskItem(crypto.randomUUID())
-    setDraftSubtasks((current) => addChildSubtask(current, parentId, newItem))
-    setExpandedIds((current) => ({ ...current, [parentId]: true }))
-    setAutoFocusId(newItem.id)
-  }
-
-  const handleAddSiblingSubtask = (parentId: string | null) => {
-    if (parentId === null) {
-      handleAddRootSubtask()
-      return
-    }
-    handleAddChildSubtask(parentId)
-  }
-
-  const handleSubtaskTitleChange = (targetId: string, title: string) => {
-    setDraftSubtasks((current) => updateSubtask(current, targetId, { title }))
-  }
-
-  /** 작업과 하위 작업의 상태는 함께 움직인다(D12). */
-  const handleStatusChange = (targetId: string, status: TaskStatus) => {
-    const next = applyStatusChange(
-      { id: task.id, status: draftStatus, subtasks: draftSubtasks },
-      targetId,
-      status
-    )
-    setDraftStatus(next.status)
-    setDraftSubtasks(next.subtasks)
-  }
-
-  const handleRemoveSubtask = (targetId: string) => {
-    setDraftSubtasks((current) => removeSubtask(current, targetId))
-  }
-
-  const handleToggleExpand = (id: string, open: boolean) => {
-    setExpandedIds((current) => ({ ...current, [id]: open }))
-  }
-
-  /** 아래 입력칸에 적은 내용을 새 하위 작업으로 붙인 목록 */
-  const withNewSubtask = useCallback(
-    (items: SubtaskItem[]) => {
-      const title = newSubtaskTitle.trim()
-      if (!title) return items
-      return addRootSubtask(items, {
-        ...createSubtaskItem(crypto.randomUUID()),
-        title,
-      })
-    },
-    [newSubtaskTitle]
-  )
-
-  const handleSubmitNewSubtask = () => {
-    setDraftSubtasks(withNewSubtask(draftSubtasks))
-    setNewSubtaskTitle("")
-  }
 
   const handleNewSubtaskKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (
@@ -550,48 +390,6 @@ function TaskDetailForm({
       handleSubmitNewSubtask()
     }
   }
-
-  /** 저장할 것이 있으면 저장하고 닫는다. 닫는 모든 동작이 여기를 지난다. */
-  const handleClose = useCallback(() => {
-    // Esc와 바깥 클릭처럼 닫기가 겹쳐도 한 번만 저장한다.
-    if (closedRef.current) return
-    closedRef.current = true
-
-    const edited: TaskDetailSavePayload = {
-      id: task.id,
-      title: draftTitle.trim() || task.title.trim(),
-      date: draftDate && startOfDay(draftDate),
-      status: draftStatus,
-      projectId: draftProjectId,
-      projectName: selectedProject?.name,
-      description: draftDescription,
-      priority: draftPriority,
-      dueDate: draftDueDate,
-      subtasks: normalizeSubtasksForSave(withNewSubtask(draftSubtasks)),
-    }
-
-    if (toCompareKey(edited) !== toCompareKey(original)) {
-      const { status, subtasks } = reconcileTaskTree(original, edited)
-      onSave({ ...edited, status, subtasks })
-    }
-    onClose()
-  }, [
-    draftDate,
-    draftDescription,
-    draftDueDate,
-    draftPriority,
-    draftProjectId,
-    draftStatus,
-    draftSubtasks,
-    draftTitle,
-    onClose,
-    onSave,
-    original,
-    selectedProject?.name,
-    task.id,
-    task.title,
-    withNewSubtask,
-  ])
 
   useImperativeHandle(ref, () => ({ close: handleClose }), [handleClose])
 
@@ -787,7 +585,7 @@ function TaskDetailForm({
                 aria-hidden="true"
                 className={cn(
                   "size-4.5 shrink-0",
-                  dayDiff < 0 && !isDone
+                  dateOverdue
                     ? "text-destructive"
                     : "text-muted-foreground"
                 )}
@@ -795,10 +593,7 @@ function TaskDetailForm({
             }
             value={
               draftDate ? (
-                <DateValue
-                  date={draftDate}
-                  overdue={dayDiff < 0 && !isDone}
-                />
+                <DateValue date={draftDate} overdue={dateOverdue} />
               ) : null
             }
             open={openPanel === "date"}
@@ -818,7 +613,7 @@ function TaskDetailForm({
                 aria-hidden="true"
                 className={cn(
                   "size-4.5 shrink-0",
-                  dueDiff < 0 && !isDone
+                  dueOverdue
                     ? "text-destructive"
                     : "text-muted-foreground"
                 )}
@@ -826,7 +621,7 @@ function TaskDetailForm({
             }
             value={
               dueDate ? (
-                <DateValue date={dueDate} overdue={dueDiff < 0 && !isDone} />
+                <DateValue date={dueDate} overdue={dueOverdue} />
               ) : null
             }
             open={openPanel === "due"}
@@ -834,9 +629,7 @@ function TaskDetailForm({
           >
             <DatePickerPanel
               value={dueDate}
-              onChange={(date) =>
-                setDraftDueDate(date ? formatDateKey(date) : null)
-              }
+              onChange={setDueDate}
               clearLabel="마감일 없음"
             />
           </PropertySection>

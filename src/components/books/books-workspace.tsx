@@ -1,25 +1,12 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
-import { useRouter } from "next/navigation"
+import { useState } from "react"
 import { BookOpenIcon, PlusIcon } from "lucide-react"
-import { toast } from "sonner"
 
-import { createBookTab, isMissingBooksSchemaError } from "@/lib/books"
-import { createClient } from "@/lib/supabase/client"
 import type { BookItem, BookSubjectTab } from "@/types/books"
+import { NewBookTabDialog } from "@/components/create-dialogs"
 import { ItemCard } from "@/components/item-card"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Tabs,
   TabsContent,
@@ -44,7 +31,6 @@ export function BooksWorkspace({
   initialTabs,
   initialBooks,
 }: BooksWorkspaceProps) {
-  const router = useRouter()
   const [tabs, setTabs] = useState<BookSubjectTab[]>(() => [...initialTabs])
   const [syncedTabs, setSyncedTabs] = useState(initialTabs)
   const [activeTabId, setActiveTabId] = useState<string>(
@@ -56,52 +42,6 @@ export function BooksWorkspace({
     setTabs([...initialTabs])
   }
   const [addDialogOpen, setAddDialogOpen] = useState(false)
-  const [newTabName, setNewTabName] = useState("")
-  const [isCreatingTab, setIsCreatingTab] = useState(false)
-
-  const handleAddTab = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const trimmed = newTabName.trim()
-    if (!trimmed || isCreatingTab) return
-
-    const exists = tabs.some(
-      (tab) => tab.name.toLowerCase() === trimmed.toLowerCase()
-    )
-    if (exists) {
-      toast.error("이미 같은 이름의 탭이 있습니다", {
-        description: trimmed,
-      })
-      return
-    }
-
-    setIsCreatingTab(true)
-    try {
-      const created = await createBookTab(createClient(), {
-        name: trimmed,
-        sortOrder: tabs.length,
-      })
-      setTabs((current) => [...current, created])
-      setActiveTabId(created.id)
-      setNewTabName("")
-      setAddDialogOpen(false)
-      toast.success("새 탭을 추가했습니다", {
-        description: created.name,
-      })
-      router.refresh()
-    } catch (error) {
-      if (isMissingBooksSchemaError(error)) {
-        toast.error("Books DB 테이블이 아직 생성되지 않았습니다", {
-          description:
-            "supabase/migrations/20261226160000_create_book_tabs_and_books.sql을 실행해 주세요.",
-        })
-      } else {
-        toast.error("탭 추가에 실패했습니다")
-      }
-    } finally {
-      setIsCreatingTab(false)
-    }
-  }
-
   const isUnassigned = (book: BookItem) =>
     !tabs.some((tab) => tab.id === book.tabId)
   const visibleTabs = initialBooks.some(isUnassigned)
@@ -190,56 +130,15 @@ export function BooksWorkspace({
         })}
       </Tabs>
 
-      <Dialog
+      <NewBookTabDialog
+        tabs={tabs}
         open={addDialogOpen}
-        onOpenChange={(open) => {
-          setAddDialogOpen(open)
-          if (!open) {
-            setNewTabName("")
-          }
+        onOpenChange={setAddDialogOpen}
+        onCreated={(created) => {
+          setTabs((current) => [...current, created])
+          setActiveTabId(created.id)
         }}
-      >
-        <DialogContent
-          overlayClassName="bg-black/50 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
-          className="sm:max-w-sm"
-        >
-          <form onSubmit={handleAddTab} className="flex flex-col gap-4">
-            <DialogHeader>
-              <DialogTitle>새 탭 추가</DialogTitle>
-              <DialogDescription>
-                Books에서 분류할 과목 또는 주제 이름을 입력해 주세요.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="new-book-subject-name">탭 이름</Label>
-              <Input
-                id="new-book-subject-name"
-                value={newTabName}
-                onChange={(event) => setNewTabName(event.target.value)}
-                placeholder="예: 세계사, 물리학, 프로그래밍"
-                autoFocus
-                disabled={isCreatingTab}
-              />
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAddDialogOpen(false)}
-                disabled={isCreatingTab}
-              >
-                취소
-              </Button>
-              <Button
-                type="submit"
-                disabled={!newTabName.trim() || isCreatingTab}
-              >
-                추가
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      />
     </div>
   )
 }

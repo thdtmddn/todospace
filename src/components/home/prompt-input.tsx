@@ -7,6 +7,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react"
+import { cn } from "cn"
 import { toast } from "sonner"
 import {
   ArrowUpIcon,
@@ -77,11 +78,27 @@ function renderFileIcon(type: string, name: string) {
  * 홈의 큰 입력창. 지금은 한 줄을 작업 하나로 저장한다.
  * 입력 모드와 첨부는 일정 관리 에이전트를 붙일 자리이고, 아직 저장에 쓰이지 않는다.
  */
-export function PromptInput() {
+export function PromptInput({
+  compact = false,
+  submitOnEnter = true,
+  placeholder = "할 일이나 프로젝트를 자유롭게 입력하세요... (Enter로 전송, Shift+Enter로 줄바꿈)",
+  onFocus,
+  onSubmitted,
+}: {
+  /** 한 줄 모양. 도구 줄만 감추고 입력칸은 그대로 두어 포커스가 남는다. */
+  compact?: boolean
+  /** false면 Enter는 줄바꿈 */
+  submitOnEnter?: boolean
+  placeholder?: string
+  onFocus?: () => void
+  onSubmitted?: () => void
+} = {}) {
   const textareaId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const { text, setText, pending, submit, handleKeyDown } = useQuickAdd()
+  const { text, setText, pending, submit, handleKeyDown } = useQuickAdd(null, {
+    submitOnEnter,
+  })
   const [mode, setMode] = useState<string>(TASK_MODES[0].id)
   const [attachments, setAttachments] = useState<PromptAttachment[]>([])
 
@@ -118,6 +135,7 @@ export function PromptInput() {
         description: "적은 할 일만 추가했습니다.",
       })
     }
+    onSubmitted?.()
   }
 
   return (
@@ -129,7 +147,10 @@ export function PromptInput() {
           </FieldLabel>
           <InputGroup className="rounded-2xl">
             {attachments.length > 0 ? (
-              <InputGroupAddon align="block-start" className="px-3 pt-3">
+              <InputGroupAddon
+                align="block-start"
+                className={cn("px-3 pt-3", compact && "hidden")}
+              >
                 <AttachmentGroup role="group" aria-label="첨부된 파일">
                   {attachments.map((file) => (
                     <Attachment key={file.id} size="xs" className="max-w-52">
@@ -142,6 +163,7 @@ export function PromptInput() {
                       <AttachmentActions>
                         <AttachmentAction
                           type="button"
+                          className="mobile:relative mobile:after:absolute mobile:after:-inset-3"
                           aria-label={`${file.name} 제거`}
                           onClick={() => handleRemoveAttachment(file.id)}
                         >
@@ -160,8 +182,15 @@ export function PromptInput() {
               readOnly={pending}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="할 일이나 프로젝트를 자유롭게 입력하세요... (Enter로 전송, Shift+Enter로 줄바꿈)"
-              className="field-sizing-content max-h-40 min-h-16 px-4 pt-4 pb-2"
+              onFocus={onFocus}
+              placeholder={placeholder}
+              rows={compact ? 1 : undefined}
+              className={cn(
+                "mobile:text-base",
+                compact
+                  ? "field-sizing-fixed h-11 min-h-11 overflow-hidden px-4 py-2.5"
+                  : "field-sizing-content max-h-40 min-h-16 px-4 pt-4 pb-2"
+              )}
             />
 
             <input
@@ -174,12 +203,15 @@ export function PromptInput() {
               tabIndex={-1}
             />
 
-            <InputGroupAddon align="block-end" className="px-3 pb-3">
+            <InputGroupAddon
+              align="block-end"
+              className={cn("px-3 pb-3", compact && "hidden")}
+            >
               <InputGroupButton
                 type="button"
                 size="icon-sm"
                 variant="outline"
-                className="rounded-full"
+                className="rounded-full mobile:size-11"
                 aria-label="파일 첨부"
                 onClick={() => fileInputRef.current?.click()}
               >
@@ -193,6 +225,7 @@ export function PromptInput() {
                       type="button"
                       size="sm"
                       variant="ghost"
+                      className="mobile:h-11"
                     />
                   }
                 >
@@ -224,7 +257,7 @@ export function PromptInput() {
                 type="submit"
                 size="icon-sm"
                 variant={canSend ? "default" : "secondary"}
-                className="ml-auto rounded-full"
+                className="ml-auto rounded-full mobile:size-11"
                 // disabled를 쓰면 InputGroup 전체가 흐려진다.
                 aria-disabled={!canSend}
                 aria-label="프롬프트 전송"

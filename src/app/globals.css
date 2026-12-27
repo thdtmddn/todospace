@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant mobile (&:is([data-ui="mobile"] *));
+/* 가로로 눕힌 휴대폰. min-width는 세로에서 키보드가 열린 경우를 뺀다. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px));
 
 @theme inline {
   --color-background: var(--background);

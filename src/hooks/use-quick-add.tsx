@@ -21,8 +21,14 @@ function describeDates({ date, dueDate }: QuickAddItem) {
   return parts.join(" · ") || "날짜 없음"
 }
 
-/** 한 줄이 작업 하나. Enter로 추가, Shift+Enter로 줄바꿈. */
-export function useQuickAdd(projectId: string | null = null) {
+/**
+ * 한 줄이 작업 하나. Enter로 추가, Shift+Enter로 줄바꿈.
+ * submitOnEnter가 false면 Enter도 줄바꿈이다(모바일의 큰 입력창).
+ */
+export function useQuickAdd(
+  projectId: string | null = null,
+  { submitOnEnter = true }: { submitOnEnter?: boolean } = {}
+) {
   const router = useRouter()
   const [text, setText] = useState("")
   const [pending, setPending] = useState(false)
@@ -67,6 +73,7 @@ export function useQuickAdd(projectId: string | null = null) {
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!submitOnEnter) return
     // 한글 조합 중의 Enter는 글자를 확정할 뿐이다.
     if (event.key !== "Enter" || event.shiftKey) return
     if (event.nativeEvent.isComposing || event.keyCode === 229) return

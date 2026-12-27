@@ -6,7 +6,7 @@ import { format } from "date-fns"
 import { ko } from "date-fns/locale"
 import { toast } from "sonner"
 
-import type { TaskDetailSavePayload } from "@/components/task-detail-dialog"
+import type { TaskDetailSavePayload } from "@/hooks/use-task-detail-form"
 import {
   createTaskWithSubtasks,
   deleteSubtask,
@@ -28,17 +28,21 @@ import type { SubtaskItem } from "@/types/calendar"
 
 const UNDO_DURATION = 8000
 
+/** 하위 작업 트리에서 id로 찾는다. */
+export function findSubtask(
+  items: SubtaskItem[],
+  targetId: string
+): SubtaskItem | undefined {
+  for (const item of items) {
+    if (item.id === targetId) return item
+    const found = findSubtask(item.children, targetId)
+    if (found) return found
+  }
+}
+
 function findStatus(tree: TaskTree, change: StatusRowChange) {
   if (change.kind === "task") return tree.status
-
-  const search = (items: SubtaskItem[]): SubtaskItem["status"] | undefined => {
-    for (const item of items) {
-      if (item.id === change.id) return item.status
-      const found = search(item.children)
-      if (found) return found
-    }
-  }
-  return search(tree.subtasks) ?? tree.status
+  return findSubtask(tree.subtasks, change.id)?.status ?? tree.status
 }
 
 /** 하위 작업 하나를 지운 뒤의 트리. 상위 상태까지 D12에 맞춘다. */
@@ -145,10 +149,25 @@ export function useTaskActions() {
         )
       },
 
-      async changeStatus(changes: StatusRowChange[]) {
+      /** undo를 주면 저장한 뒤 '되돌리기' 알림을 띄운다. */
+      async changeStatus(
+        changes: StatusRowChange[],
+        undo?: { tree: TaskTree; title: string }
+      ) {
         try {
           await saveStatusChanges(createClient(), changes)
           router.refresh()
+          if (undo) {
+            undoable("작업을 완료했습니다", undo.title, () =>
+              saveStatusChanges(
+                createClient(),
+                changes.map((change) => ({
+                  ...change,
+                  status: findStatus(undo.tree, change),
+                }))
+              )
+            )
+          }
           return true
         } catch {
           toast.error("상태 변경에 실패했습니다")

@@ -104,12 +104,18 @@ export function SearchDialog({
   )
 }
 
-function SearchPanel({
+/** 검색 입력과 결과. 모바일은 fullScreen으로 화면 전체를 쓴다. */
+export function SearchPanel({
   inputRef,
   onSelectTask,
   onSelectProject,
+  fullScreen = false,
+  leading,
 }: Pick<SearchDialogProps, "onSelectTask" | "onSelectProject"> & {
   inputRef: Ref<HTMLInputElement>
+  fullScreen?: boolean
+  /** 돋보기 자리에 대신 둘 것(뒤로 버튼 등) */
+  leading?: ReactNode
 }) {
   const [data, setData] = useState<SearchData>({ status: "loading" })
   const [attempt, setAttempt] = useState(0)
@@ -183,6 +189,7 @@ function SearchPanel({
       onClick={() => select(index)}
       className={cn(
         "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2",
+        fullScreen && "min-h-12",
         index === active && "bg-accent text-accent-foreground"
       )}
     >
@@ -191,12 +198,21 @@ function SearchPanel({
   )
 
   return (
-    <div className="flex min-w-0 flex-col">
-      <div className="flex items-center gap-2 border-b px-4">
-        <SearchIcon
-          className="size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
+    <div
+      className={cn("flex min-w-0 flex-col", fullScreen && "min-h-0 flex-1")}
+    >
+      <div
+        className={cn(
+          "flex items-center gap-2 border-b px-4",
+          fullScreen && "shrink-0"
+        )}
+      >
+        {leading ?? (
+          <SearchIcon
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
         <input
           ref={inputRef}
           type="text"
@@ -215,11 +231,21 @@ function SearchPanel({
             setActiveIndex(0)
           }}
           onKeyDown={handleKeyDown}
-          className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
+          className={cn(
+            "h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground",
+            !fullScreen && "md:text-sm"
+          )}
         />
       </div>
 
-      <div className="max-h-[min(24rem,60vh)] overflow-y-auto p-1.5">
+      <div
+        className={cn(
+          "overflow-y-auto p-1.5",
+          fullScreen
+            ? "min-h-0 flex-1 overscroll-contain"
+            : "max-h-[min(24rem,60vh)]"
+        )}
+      >
         {data.status === "loading" ? (
           <div role="status" aria-label="불러오는 중" className="grid gap-2 p-1.5">
             <Skeleton className="h-10 w-full" />

@@ -43,14 +43,15 @@ export function QuickAddInput({
         onKeyDown={handleKeyDown}
         className={cn(
           "max-h-40 min-w-0 flex-1 resize-none rounded-xl px-3.5",
-          compact ? "min-h-10 py-2" : "min-h-24 py-3"
+          compact ? "min-h-10 py-2" : "min-h-24 py-3",
+          "mobile:min-h-11 mobile:text-base"
         )}
       />
       <Button
         type="submit"
         size="icon-lg"
         variant={text.trim() ? "default" : "secondary"}
-        className="size-10 rounded-xl"
+        className="size-10 rounded-xl mobile:size-11"
         aria-label="할 일 추가"
         disabled={pending || !text.trim()}
       >

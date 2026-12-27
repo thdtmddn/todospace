@@ -14,13 +14,12 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 
-export default function ErrorPage({
-  error,
-  retry,
-}: {
+export interface ErrorViewProps {
   error: unknown
   retry: () => void
-}) {
+}
+
+export function ErrorView({ error, retry }: ErrorViewProps) {
   useEffect(() => {
     console.error(error)
   }, [error])
@@ -38,11 +37,16 @@ export default function ErrorPage({
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent className="flex-row justify-center">
-          <Button type="button" onClick={() => retry()}>
+          <Button
+            type="button"
+            className="mobile:h-11 mobile:px-4"
+            onClick={() => retry()}
+          >
             다시 시도
           </Button>
           <Button
             variant="outline"
+            className="mobile:h-11 mobile:px-4"
             nativeButton={false}
             render={<Link href="/" />}
           >

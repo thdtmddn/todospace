@@ -11,7 +11,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 
-export default function NotFound() {
+export function NotFoundView() {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center bg-background p-6">
       <Empty className="max-w-md border">
@@ -25,7 +25,11 @@ export default function NotFound() {
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button nativeButton={false} render={<Link href="/" />}>
+          <Button
+            className="mobile:h-11 mobile:px-4"
+            nativeButton={false}
+            render={<Link href="/" />}
+          >
             홈으로
           </Button>
         </EmptyContent>

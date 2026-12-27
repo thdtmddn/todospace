@@ -28,6 +28,7 @@ import {
   PaletteIcon,
   PlusIcon,
   SettingsIcon,
+  SmartphoneIcon,
   SunIcon,
   UserIcon,
 } from "lucide-react"
@@ -80,13 +81,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-
-interface Workspace {
-  id: string
-  name: string
-  plan: string
-  initials: string
-}
+import { isDesktopViewForced, showDefaultView } from "@/lib/view-mode"
+import { WORKSPACES, type Workspace } from "@/lib/workspaces"
 
 interface NavItem {
   id: string
@@ -94,27 +90,6 @@ interface NavItem {
   href: string
   icon: ReactNode
 }
-
-const WORKSPACES: Workspace[] = [
-  {
-    id: "workspace-ai",
-    name: "Workspace w/AI",
-    plan: "Personal",
-    initials: "WA",
-  },
-  {
-    id: "school",
-    name: "학교활동",
-    plan: "Personal",
-    initials: "SC",
-  },
-  {
-    id: "personal",
-    name: "TodoSpace 개인",
-    plan: "Free",
-    initials: "TS",
-  },
-]
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -417,6 +392,12 @@ function ProjectsNav({ projects }: { projects: readonly ProjectItem[] }) {
 function AccountMenu() {
   const { resolvedTheme, setTheme } = useTheme()
   const activeTheme = resolvedTheme ?? "dark"
+  // 'PC 화면으로 보기'를 고른 휴대폰에서만 돌아갈 항목을 보여준다.
+  const desktopForced = useSyncExternalStore(
+    subscribeNothing,
+    isDesktopViewForced,
+    () => false
+  )
 
   return (
     <SidebarMenu>
@@ -519,6 +500,12 @@ function AccountMenu() {
                 <SettingsIcon aria-hidden="true" />
                 설정
               </DropdownMenuItem>
+              {desktopForced ? (
+                <DropdownMenuItem onClick={showDefaultView}>
+                  <SmartphoneIcon aria-hidden="true" />
+                  모바일 화면으로 보기
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

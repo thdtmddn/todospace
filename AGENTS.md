@@ -15,7 +15,7 @@ Follow the standard Next.js App Router layout under `src/`. Avoid adding unneces
 ### UX & Product Design
 - **Low Barrier to Entry**: Never force complex boards, projects, or custom field setup before a user can start managing tasks.
 - **Effortless Structure & Detail**: Keep default views clean and uncluttered, while making task breakdowns, due dates, statuses, and priorities intuitive to add progressively.
-- **Desktop-First, Mobile-Ready**: Optimize Phase 1 for desktop screens, while keeping data access and domain models (`src/lib`, `src/types`) independent of UI components so they can be shared with the future mobile version.
+- **Desktop and Mobile**: Phones get their own UI (see [docs/mobile-ui.md](./docs/mobile-ui.md)), so a new feature needs a desktop and a mobile screen. Keep data access, domain models and state logic (`src/lib`, `src/types`, `src/hooks`) independent of UI components so both share them.
 
 ### Next.js, React & UI Components
 - **Prefer shadcn/ui & ReUI**: Whenever possible, source UI components from **shadcn/ui** and **ReUI** rather than building components from scratch.
