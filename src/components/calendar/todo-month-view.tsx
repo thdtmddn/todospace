@@ -43,6 +43,7 @@ import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { TaskContextMenu } from "@/components/tasks/task-context-menu"
 import { useHideDone } from "@/hooks/use-hide-done"
 import { useToday } from "@/hooks/use-today"
+import { PRIORITY_CHIP_CLASS_NAME } from "@/lib/priority-tint"
 import { countSubtasks } from "@/lib/subtasks"
 import type { CalendarTaskData } from "@/types/calendar"
 
@@ -484,6 +485,7 @@ export function TodoMonthView() {
                               }}
                               className={cn(
                                 "flex min-w-0 cursor-grab items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
+                                PRIORITY_CHIP_CLASS_NAME[task.data?.priority ?? "none"],
                                 draggingTaskId === task.id && "opacity-45"
                               )}
                             >

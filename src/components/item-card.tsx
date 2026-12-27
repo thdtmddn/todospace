@@ -16,6 +16,8 @@ interface ItemCardProps {
   done?: boolean
   href?: string
   onClick?: () => void
+  /** 카드의 배경과 테두리를 덮어쓴다. */
+  className?: string
 }
 
 /** 앱 전체에서 쓰는 목록 카드. 캘린더 작업 카드의 모양을 기준으로 한다. */
@@ -27,6 +29,7 @@ export function ItemCard({
   done = false,
   href,
   onClick,
+  className,
 }: ItemCardProps) {
   const card = (
     <Card
@@ -50,7 +53,8 @@ export function ItemCard({
       className={cn(
         "h-full border border-border ring-0 transition-colors",
         (href || onClick) && "cursor-pointer hover:bg-accent/40",
-        onClick && FOCUS_CLASS_NAME
+        onClick && FOCUS_CLASS_NAME,
+        className
       )}
     >
       <CardContent className="flex flex-1 items-center gap-3">

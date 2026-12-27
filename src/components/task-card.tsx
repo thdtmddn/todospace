@@ -13,6 +13,7 @@ import {
 } from "@/components/task-status-checkbox"
 import { useToday } from "@/hooks/use-today"
 import { parseDateKey } from "@/lib/date-key"
+import { PRIORITY_CARD_CLASS_NAME } from "@/lib/priority-tint"
 import { countSubtasks } from "@/lib/subtasks"
 import { isOverdue } from "@/lib/task-lists"
 import {
@@ -162,6 +163,7 @@ export function TaskCard({
         )
       }
       onClick={onClick}
+      className={PRIORITY_CARD_CLASS_NAME[priority]}
     />
   )
 }
