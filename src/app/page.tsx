@@ -4,7 +4,7 @@ import { FolderKanbanIcon } from "lucide-react"
 import { TaskColumnSkeleton } from "@/components/home/home-skeleton"
 import { HomeTasks } from "@/components/home/home-tasks"
 import { ProjectProgressCard } from "@/components/home/project-progress-card"
-import { QuickAddInput } from "@/components/tasks/quick-add-input"
+import { PromptInput } from "@/components/home/prompt-input"
 import {
   Empty,
   EmptyHeader,
@@ -83,11 +83,11 @@ export default function HomePage() {
   return (
     <ScrollArea className="min-h-0 flex-1 overflow-hidden">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6">
-        <div className="flex flex-col gap-4">
-          <h1 className="text-2xl font-light tracking-tight break-keep text-foreground">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-7 pt-6 text-center">
+          <h1 className="text-2xl font-light tracking-tight break-keep text-foreground sm:text-3xl">
             안녕하세요, 오늘 어떤 작업을 시작할까요?
           </h1>
-          <QuickAddInput compact className="break-keep" />
+          <PromptInput />
         </div>
 
         <Suspense fallback={<BoardSkeleton />}>
