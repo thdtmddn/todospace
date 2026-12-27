@@ -28,9 +28,9 @@ const PRIORITY_ROW_CLASS_NAME: Record<
   TaskPriority,
   { bar: string; tint: string } | null
 > = {
-  high: { bar: "bg-red-500", tint: "bg-red-500/10" },
-  medium: { bar: "bg-amber-500", tint: "bg-amber-500/10" },
-  low: { bar: "bg-blue-500", tint: "bg-blue-500/10" },
+  high: { bar: "bg-destructive/30", tint: "bg-destructive/4" },
+  medium: { bar: "bg-warning/30", tint: "bg-warning/4" },
+  low: { bar: "bg-blue-500/30", tint: "bg-blue-500/4" },
   none: null,
 }
 

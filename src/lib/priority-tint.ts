@@ -1,19 +1,24 @@
 import type { TaskPriority } from "@/types/calendar"
 
-/** 우선순위 색의 옅은 배경과 테두리. 없음은 기본 모양 그대로 둔다. */
+/**
+ * 우선순위 색의 옅은 배경과 테두리. ReUI Alert(c-alert-7, c-alert-8)처럼
+ * 테두리는 색의 30%, 배경은 4%를 쓰고 라이트와 다크가 같다. 없음은 기본 모양 그대로 둔다.
+ */
 export const PRIORITY_CARD_CLASS_NAME: Record<TaskPriority, string> = {
-  high: "border-2 border-red-300 bg-red-50 hover:bg-red-100 dark:border-red-500/50 dark:bg-red-500/10 dark:hover:bg-red-500/15",
-  medium:
-    "border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 dark:border-amber-500/50 dark:bg-amber-500/10 dark:hover:bg-amber-500/15",
-  low: "border-2 border-blue-300 bg-blue-50 hover:bg-blue-100 dark:border-blue-500/50 dark:bg-blue-500/10 dark:hover:bg-blue-500/15",
+  high: "border-destructive/30 bg-destructive/4 hover:bg-destructive/8",
+  medium: "border-warning/30 bg-warning/4 hover:bg-warning/8",
+  low: "border-blue-500/30 bg-blue-500/4 hover:bg-blue-500/8",
   none: "",
 }
 
-/** 달력 칸의 작은 카드는 테두리를 inset ring으로 그린다. */
+/**
+ * 달력 칸의 작은 카드는 테두리를 inset ring으로 그린다.
+ * 기본 칩의 dark: 배경을 덮어야 해서 dark:를 함께 쓴다.
+ */
 export const PRIORITY_CHIP_CLASS_NAME: Record<TaskPriority, string> = {
-  high: "bg-red-50 inset-ring-red-300 hover:bg-red-100 dark:bg-red-500/15 dark:inset-ring-red-500/60 dark:hover:bg-red-500/25",
+  high: "bg-destructive/4 inset-ring-destructive/30 hover:bg-destructive/8 dark:bg-destructive/4 dark:hover:bg-destructive/8",
   medium:
-    "bg-amber-50 inset-ring-amber-300 hover:bg-amber-100 dark:bg-amber-500/15 dark:inset-ring-amber-500/60 dark:hover:bg-amber-500/25",
-  low: "bg-blue-50 inset-ring-blue-300 hover:bg-blue-100 dark:bg-blue-500/15 dark:inset-ring-blue-500/60 dark:hover:bg-blue-500/25",
+    "bg-warning/4 inset-ring-warning/30 hover:bg-warning/8 dark:bg-warning/4 dark:hover:bg-warning/8",
+  low: "bg-blue-500/4 inset-ring-blue-500/30 hover:bg-blue-500/8 dark:bg-blue-500/4 dark:hover:bg-blue-500/8",
   none: "",
 }
