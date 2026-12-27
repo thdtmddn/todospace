@@ -7,6 +7,8 @@ import { cn } from "cn"
 import {
   getTaskDates,
   getTaskEventsForDay,
+  isDueCopy,
+  isDueOn,
   hasOverdueTask,
 } from "@/components/calendar/calendar-day"
 import { useTodoCalendarActions } from "@/components/calendar/todo-calendar-context"
@@ -25,6 +27,7 @@ import type {
   CalendarEvent,
   EventCalendarDateRange,
 } from "@/components/reui/event-calendar/event-calendar-types"
+import { Badge } from "@/components/reui/badge"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { TaskContextMenu } from "@/components/tasks/task-context-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -353,7 +356,7 @@ export function TodoWeekView() {
                           <div
                             role="button"
                             tabIndex={0}
-                            draggable
+                            draggable={!isDueCopy(task, day)}
                             onDragStart={(event) => {
                               event.dataTransfer.setData("text/plain", task.id)
                               event.dataTransfer.effectAllowed = "move"
@@ -399,6 +402,11 @@ export function TodoWeekView() {
                                 onStatusChange(task.id, task.title, nextStatus)
                               }
                             />
+                            {isDueOn(task, day) ? (
+                              <Badge variant="secondary" size="xs">
+                                마감
+                              </Badge>
+                            ) : null}
                             <span
                               className={cn(
                                 "min-w-0 flex-1 truncate text-xs font-medium",
@@ -407,11 +415,6 @@ export function TodoWeekView() {
                             >
                               {task.title}
                             </span>
-                            {task.data?.unscheduled ? (
-                              <span className="shrink-0 text-xs text-muted-foreground">
-                                마감
-                              </span>
-                            ) : null}
                             {subtaskCounts.total > 0 ? (
                               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                                 {subtaskCounts.completed}/{subtaskCounts.total}
