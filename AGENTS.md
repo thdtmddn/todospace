@@ -72,7 +72,7 @@ Run `npm run lint` and `npm run build` only when the task changes code (includin
 
 ## 5. Git Conventions
 
-- **Branches**: Commit only on the `main` branch. Do not create feature/fix branches. `publish` is the deployment branch: never commit on it directly (see Environments).
+- **Branches**: Build each new feature on its own `feat/<name>` branch off `main`; commit fixes and small changes directly on `main`. Merge a feature branch into `main` only when the user asks. `publish` is the deployment branch: never commit on it directly (see Environments).
 - **Commit Messages**: Follow Conventional Commits.
 - **Automatic Commit Rule**: After completing all tasks requested in a single user message, automatically commit the changes with a clear, descriptive Conventional Commit message written based on what was done.
 - Never commit `.env.local` or any sensitive credentials.
