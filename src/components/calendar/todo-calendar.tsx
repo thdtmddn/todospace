@@ -152,9 +152,9 @@ function renderTaskTooltip({
 
 export function CalendarSkeleton() {
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-5 px-6 py-5">
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-5 px-6 py-5 xl:flex-row">
       <Skeleton className="min-h-0 flex-[3] w-full rounded-xl" />
-      <Skeleton className="min-h-0 flex-[2] w-full rounded-xl" />
+      <Skeleton className="min-h-0 flex-[2] w-full xl:w-80 xl:flex-none rounded-xl" />
     </div>
   )
 }
@@ -326,8 +326,8 @@ function TodoCalendarInner({
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden bg-background px-6 py-5">
-      <Card className="flex min-h-0 w-full flex-[3] flex-col overflow-hidden border border-border bg-card/90 py-0 shadow-xl ring-0 backdrop-blur-md">
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden bg-background px-6 py-5 xl:flex-row">
+      <Card className="flex min-h-0 w-full min-w-0 flex-[3] flex-col overflow-hidden border border-border bg-card/90 py-0 shadow-xl ring-0 backdrop-blur-md">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           <TodoCalendarActionsProvider value={calendarActions}>
             <EventCalendar<CalendarTaskData>
@@ -373,7 +373,8 @@ function TodoCalendarInner({
 
       <section
         aria-label="선택한 날짜의 할 일"
-        className="flex min-h-0 w-full flex-[2] flex-col gap-3 overflow-hidden"
+        // 넓은 화면에서는 달력 오른쪽에 두어 화면 높이를 모두 쓴다.
+        className="flex min-h-0 w-full flex-[2] flex-col gap-3 overflow-hidden xl:w-80 xl:flex-none"
       >
         <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
           <div className="flex flex-col gap-2 pb-2">
@@ -393,7 +394,7 @@ function TodoCalendarInner({
             <QuickAddInput
               compact
               defaultDate={selectedDate}
-              placeholder={`${format(selectedDate, "M월 d일")}에 할 일 추가 (예: 내일까지 수학 숙제)`}
+              placeholder={`${format(selectedDate, "M월 d일")}에 할 일 추가`}
             />
             {visibleUnscheduledTasks.length > 0 ? (
               <>
