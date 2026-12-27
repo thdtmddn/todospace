@@ -3,6 +3,7 @@
 import {
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   useSyncExternalStore,
   type MouseEvent,
@@ -26,7 +27,6 @@ import {
   MoreHorizontalIcon,
   PaletteIcon,
   PlusIcon,
-  SearchIcon,
   SettingsIcon,
   SunIcon,
   UserIcon,
@@ -43,6 +43,7 @@ import {
   NewBookAction,
   NewProjectAction,
 } from "@/components/sidebar-create-actions"
+import { SearchTrigger } from "@/components/search/search-trigger"
 import { TaskSearch } from "@/components/search/task-search"
 import { SidebarItemMenu } from "@/components/sidebar-item-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -269,9 +270,8 @@ function WorkspaceSwitcher({
   )
 }
 
-function PrimaryNav({ onSearch }: { onSearch: () => void }) {
+function PrimaryNav() {
   const pathname = usePathname()
-  const searchShortcut = useIsMac() ? "⌘K" : "Ctrl+K"
 
   return (
     <SidebarGroup>
@@ -302,23 +302,6 @@ function PrimaryNav({ onSearch }: { onSearch: () => void }) {
               </SidebarMenuItem>
             )
           })}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              type="button"
-              aria-keyshortcuts="Control+K Meta+K"
-              tooltip={`검색 (${searchShortcut})`}
-              onClick={onSearch}
-            >
-              <SearchIcon aria-hidden="true" />
-              <span>검색</span>
-              <span
-                aria-hidden="true"
-                className="text-sidebar-foreground/50 ml-auto text-xs group-data-[collapsible=icon]:hidden"
-              >
-                {searchShortcut}
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
@@ -575,9 +558,13 @@ export function AppSidebar({
   const pathname = usePathname()
   const { isMobile, state, setOpenMobile } = useSidebar()
   const [searchOpen, setSearchOpen] = useState(false)
+  const [searchOrigin, setSearchOrigin] = useState<DOMRect | null>(null)
+  const searchTriggerRef = useRef<HTMLDivElement>(null)
   const isMac = useIsMac()
 
   const openSearch = () => {
+    // 닫힌 모바일 사이드바에서는 입력창이 없어 null이다.
+    setSearchOrigin(searchTriggerRef.current?.getBoundingClientRect() ?? null)
     setOpenMobile(false)
     setSearchOpen(true)
   }
@@ -632,6 +619,11 @@ export function AppSidebar({
       >
         <SidebarHeader>
           <WorkspaceSwitcher workspace={workspace} onSelect={setWorkspace} />
+          <SearchTrigger
+            ref={searchTriggerRef}
+            shortcut={isMac ? "⌘K" : "Ctrl+K"}
+            onOpen={openSearch}
+          />
         </SidebarHeader>
 
         <SidebarContent
@@ -644,7 +636,7 @@ export function AppSidebar({
             }
           }}
         >
-          <PrimaryNav onSearch={openSearch} />
+          <PrimaryNav />
           <BooksNav books={initialBooks} bookTabs={initialBookTabs} />
           <ProjectsNav projects={initialProjects} />
         </SidebarContent>
@@ -689,7 +681,11 @@ export function AppSidebar({
         projects={[...initialProjects]}
         onClose={() => setNewTaskDraft(null)}
       />
-      <TaskSearch open={searchOpen} onOpenChange={setSearchOpen} />
+      <TaskSearch
+        open={searchOpen}
+        origin={searchOrigin}
+        onOpenChange={setSearchOpen}
+      />
     </>
   )
 }

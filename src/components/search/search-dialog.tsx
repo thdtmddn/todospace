@@ -2,9 +2,12 @@
 
 import {
   useEffect,
+  useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react"
 import { cn } from "cn"
 import { format } from "date-fns"
@@ -53,18 +56,41 @@ function formatDate(dateKey: string | null) {
 
 interface SearchDialogProps {
   open: boolean
+  /** 펼쳐지기 시작할 자리. 없으면 제자리에서 펼쳐진다. */
+  origin: DOMRect | null
   onOpenChange: (open: boolean) => void
   onSelectTask: (task: TaskRecord, projects: ProjectItem[]) => void
   onSelectProject: (project: ProjectItem) => void
 }
 
-export function SearchDialog({ open, onOpenChange, ...props }: SearchDialogProps) {
+/** globals.css의 search-unfold가 쓰는 출발 위치와 크기 */
+function originStyle(origin: DOMRect | null) {
+  if (!origin) return undefined
+  return {
+    "--search-x": `${origin.x}px`,
+    "--search-y": `${origin.y}px`,
+    "--search-w": `${origin.width}px`,
+    "--search-h": `${origin.height}px`,
+  } as CSSProperties
+}
+
+export function SearchDialog({
+  open,
+  origin,
+  onOpenChange,
+  ...props
+}: SearchDialogProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         data-search=""
         showCloseButton={false}
-        overlayClassName="bg-black/50 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
+        // autoFocus를 쓰면 닫을 때 돌아갈 자리를 잃는다.
+        initialFocus={inputRef}
+        style={originStyle(origin)}
+        overlayClassName="bg-black/50 duration-300 ease-in-out backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
         className="top-[10vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg"
       >
         <DialogTitle className="sr-only">검색</DialogTitle>
@@ -72,16 +98,19 @@ export function SearchDialog({ open, onOpenChange, ...props }: SearchDialogProps
           작업과 프로젝트를 찾아 엽니다.
         </DialogDescription>
         {/* 열 때마다 새로 마운트되어 최신 데이터를 읽는다. */}
-        <SearchPanel {...props} />
+        <SearchPanel inputRef={inputRef} {...props} />
       </DialogContent>
     </Dialog>
   )
 }
 
 function SearchPanel({
+  inputRef,
   onSelectTask,
   onSelectProject,
-}: Pick<SearchDialogProps, "onSelectTask" | "onSelectProject">) {
+}: Pick<SearchDialogProps, "onSelectTask" | "onSelectProject"> & {
+  inputRef: Ref<HTMLInputElement>
+}) {
   const [data, setData] = useState<SearchData>({ status: "loading" })
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState("")
@@ -169,6 +198,7 @@ function SearchPanel({
           aria-hidden="true"
         />
         <input
+          ref={inputRef}
           type="text"
           role="combobox"
           aria-label="검색"
@@ -177,7 +207,6 @@ function SearchPanel({
           aria-activedescendant={
             optionCount > 0 ? optionId(active) : undefined
           }
-          autoFocus
           autoComplete="off"
           value={query}
           placeholder="작업 제목·메모·하위 작업, 프로젝트 이름"

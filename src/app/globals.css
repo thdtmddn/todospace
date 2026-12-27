@@ -160,3 +160,70 @@
     @apply font-sans;
   }
 }
+
+/* 검색창이 사이드바 입력창의 위치와 크기에서 펼쳐지고, 닫으면 그리로 접힌다.
+   10vh는 search-dialog.tsx의 top-[10vh]와 같아야 한다.
+   이름이 같은 애니메이션은 다시 재생되지 않아 여는 것과 닫는 것을 나눈다. */
+[data-search] {
+  --search-start: translate(
+    calc(var(--search-x, 50vw - 8rem) - 50vw + 50%),
+    calc(var(--search-y, 10vh) - 10vh)
+  );
+  --search-start-clip: inset(
+    0 calc(100% - var(--search-w, 16rem)) calc(100% - var(--search-h, 2.25rem))
+      0 round var(--radius-lg)
+  );
+  --search-end-clip: inset(-1px round var(--radius-xl));
+}
+
+@keyframes search-unfold {
+  from {
+    transform: var(--search-start);
+    clip-path: var(--search-start-clip);
+  }
+  to {
+    transform: none;
+    clip-path: var(--search-end-clip);
+  }
+}
+
+@keyframes search-fold {
+  from {
+    transform: none;
+    clip-path: var(--search-end-clip);
+  }
+  to {
+    transform: var(--search-start);
+    clip-path: var(--search-start-clip);
+  }
+}
+
+@keyframes search-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes search-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+[data-search][data-open] {
+  animation: search-unfold 300ms ease-in-out;
+}
+
+[data-search][data-closed] {
+  animation: search-fold 200ms ease-in-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-search][data-open] {
+    animation: search-fade-in 150ms;
+  }
+
+  [data-search][data-closed] {
+    animation: search-fade-out 100ms forwards;
+  }
+}

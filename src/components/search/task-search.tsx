@@ -12,11 +12,13 @@ import type { ProjectItem } from "@/types/project"
 
 interface TaskSearchProps {
   open: boolean
+  /** 검색창이 펼쳐지기 시작할 자리 */
+  origin: DOMRect | null
   onOpenChange: (open: boolean) => void
 }
 
 /** 검색창과, 고른 작업을 지금 화면에서 여는 상세창. */
-export function TaskSearch({ open, onOpenChange }: TaskSearchProps) {
+export function TaskSearch({ open, origin, onOpenChange }: TaskSearchProps) {
   const router = useRouter()
   const { saveFromDialog } = useTaskActions()
   const [editing, setEditing] = useState<{
@@ -28,6 +30,7 @@ export function TaskSearch({ open, onOpenChange }: TaskSearchProps) {
     <>
       <SearchDialog
         open={open}
+        origin={origin}
         onOpenChange={onOpenChange}
         onSelectTask={(task, projects) => {
           onOpenChange(false)
