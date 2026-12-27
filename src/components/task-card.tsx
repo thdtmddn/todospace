@@ -163,7 +163,9 @@ export function TaskCard({
         )
       }
       onClick={onClick}
-      className={PRIORITY_CARD_CLASS_NAME[priority]}
+      className={
+        PRIORITY_CARD_CLASS_NAME[status === "done" ? "none" : priority]
+      }
     />
   )
 }
