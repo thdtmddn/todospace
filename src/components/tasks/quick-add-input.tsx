@@ -10,6 +10,8 @@ import { useQuickAdd } from "@/hooks/use-quick-add"
 
 interface QuickAddInputProps {
   projectId?: string | null
+  /** 날짜를 적지 않은 작업의 예정일 */
+  defaultDate?: Date | null
   /** 한 줄 높이의 작은 모양 */
   compact?: boolean
   placeholder?: string
@@ -19,12 +21,13 @@ interface QuickAddInputProps {
 /** 한 줄이 작업 하나. Enter로 추가, Shift+Enter로 줄바꿈. */
 export function QuickAddInput({
   projectId = null,
+  defaultDate = null,
   compact = false,
   placeholder = "할 일을 적고 Enter (예: 내일까지 수학 숙제)",
   className,
 }: QuickAddInputProps) {
   const { text, setText, pending, submit, handleKeyDown } =
-    useQuickAdd(projectId)
+    useQuickAdd(projectId, { defaultDate })
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()

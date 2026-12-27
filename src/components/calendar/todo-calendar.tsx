@@ -15,7 +15,6 @@ import {
 } from "date-fns"
 import { ko } from "date-fns/locale"
 import { cn } from "cn"
-import { CalendarCheck2Icon } from "lucide-react"
 
 import { getTaskDates } from "@/components/calendar/calendar-day"
 import { CalendarViewToggle } from "@/components/calendar/calendar-view-toggle"
@@ -45,15 +44,9 @@ import { TaskDetailDialog } from "@/components/task-detail-dialog"
 import { TaskCard } from "@/components/task-card"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { HideDoneToggle } from "@/components/tasks/hide-done-toggle"
+import { QuickAddInput } from "@/components/tasks/quick-add-input"
 import { TaskContextMenu } from "@/components/tasks/task-context-menu"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -382,63 +375,46 @@ function TodoCalendarInner({
         aria-label="선택한 날짜의 할 일"
         className="flex min-h-0 w-full flex-[2] flex-col gap-3 overflow-hidden"
       >
-        {selectedDayTasks.length === 0 &&
-        overdueTasks.length === 0 &&
-        unscheduledTasks.length === 0 ? (
-          <>
+        <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
+          <div className="flex flex-col gap-2 pb-2">
+            {overdueTasks.length > 0 ? (
+              <>
+                <div className="flex items-center gap-2 px-1">
+                  <h3 className="text-sm font-semibold tracking-tight text-destructive">
+                    지난 일
+                  </h3>
+                  <Badge variant="outline">{overdueTasks.length}</Badge>
+                </div>
+                {overdueTasks.map((task) => renderListTask(task, true))}
+              </>
+            ) : null}
             {dayHeading}
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              <Empty className="max-w-sm border border-border/60 bg-card/30">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <CalendarCheck2Icon aria-hidden="true" />
-                  </EmptyMedia>
-                  <EmptyTitle>예정된 할 일이 없습니다</EmptyTitle>
-                  <EmptyDescription>
-                    다른 날짜를 선택하거나 할 일을 이 날짜로 옮겨 관리할 수
-                    있어요.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </div>
-          </>
-        ) : (
-          <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-scrollbar]]:hidden">
-            <div className="flex flex-col gap-2 pb-2">
-              {overdueTasks.length > 0 ? (
-                <>
-                  <div className="flex items-center gap-2 px-1">
-                    <h3 className="text-sm font-semibold tracking-tight text-destructive">
-                      지난 일
-                    </h3>
-                    <Badge variant="outline">{overdueTasks.length}</Badge>
-                  </div>
-                  {overdueTasks.map((task) => renderListTask(task, true))}
-                </>
-              ) : null}
-              {dayHeading}
-              {visibleDayTasks.map((task) => renderListTask(task))}
-              {visibleUnscheduledTasks.length > 0 ? (
-                <>
-                  <div className="flex items-center gap-2 px-1 pt-2">
-                    <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                      날짜 없음
-                    </h3>
-                    <Badge variant="outline">
-                      {visibleUnscheduledTasks.length}
-                    </Badge>
-                  </div>
-                  {visibleUnscheduledTasks.map((task) => renderListTask(task))}
-                </>
-              ) : null}
-              {hiddenCount > 0 ? (
-                <p className="px-1 text-xs text-muted-foreground">
-                  완료한 작업 {hiddenCount}개 숨김
-                </p>
-              ) : null}
-            </div>
-          </ScrollArea>
-        )}
+            {visibleDayTasks.map((task) => renderListTask(task))}
+            <QuickAddInput
+              compact
+              defaultDate={selectedDate}
+              placeholder={`${format(selectedDate, "M월 d일")}에 할 일 추가 (예: 내일까지 수학 숙제)`}
+            />
+            {visibleUnscheduledTasks.length > 0 ? (
+              <>
+                <div className="flex items-center gap-2 px-1 pt-2">
+                  <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                    날짜 없음
+                  </h3>
+                  <Badge variant="outline">
+                    {visibleUnscheduledTasks.length}
+                  </Badge>
+                </div>
+                {visibleUnscheduledTasks.map((task) => renderListTask(task))}
+              </>
+            ) : null}
+            {hiddenCount > 0 ? (
+              <p className="px-1 text-xs text-muted-foreground">
+                완료한 작업 {hiddenCount}개 숨김
+              </p>
+            ) : null}
+          </div>
+        </ScrollArea>
       </section>
 
       <TaskDetailDialog

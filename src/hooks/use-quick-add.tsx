@@ -24,10 +24,14 @@ function describeDates({ date, dueDate }: QuickAddItem) {
 /**
  * 한 줄이 작업 하나. Enter로 추가, Shift+Enter로 줄바꿈.
  * submitOnEnter가 false면 Enter도 줄바꿈이다(모바일의 큰 입력창).
+ * defaultDate는 날짜를 적지 않은 줄의 예정일이다(캘린더에서 고른 날).
  */
 export function useQuickAdd(
   projectId: string | null = null,
-  { submitOnEnter = true }: { submitOnEnter?: boolean } = {}
+  {
+    submitOnEnter = true,
+    defaultDate = null,
+  }: { submitOnEnter?: boolean; defaultDate?: Date | null } = {}
 ) {
   const router = useRouter()
   const [text, setText] = useState("")
@@ -37,7 +41,9 @@ export function useQuickAdd(
   /** 저장했으면 true */
   const submit = async (): Promise<boolean> => {
     if (pendingRef.current) return false
-    const items = parseQuickAdd(text, new Date(), WEEK_STARTS_ON)
+    const items = parseQuickAdd(text, new Date(), WEEK_STARTS_ON).map(
+      (item) => ({ ...item, date: item.date ?? defaultDate })
+    )
     if (items.length === 0) return false
 
     pendingRef.current = true

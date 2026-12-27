@@ -13,6 +13,7 @@ import { TaskRowTree } from "@/components/mobile/mobile-task-list"
 import { SectionHeader } from "@/components/mobile/section-header"
 import { TaskActionSheet } from "@/components/mobile/task-action-sheet"
 import { TaskDetailSheet } from "@/components/mobile/task-detail-sheet"
+import { QuickAddInput } from "@/components/tasks/quick-add-input"
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -135,10 +136,6 @@ function CalendarViewContent({
     dayTasks.length -
     visibleDayTasks.length +
     (unscheduledTasks.length - visibleUnscheduledTasks.length)
-  const isEmpty =
-    dayTasks.length === 0 &&
-    overdueTasks.length === 0 &&
-    unscheduledTasks.length === 0
 
   const renderRows = (tasks: TaskEvent[], overdue = false) => (
     <ul className="flex flex-col">
@@ -306,11 +303,12 @@ function CalendarViewContent({
               }
             />
             {renderRows(visibleDayTasks)}
-            {isEmpty ? (
-              <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">
-                예정된 할 일이 없습니다
-              </p>
-            ) : null}
+            <QuickAddInput
+              compact
+              defaultDate={selectedDate}
+              placeholder={`${format(selectedDate, "M월 d일")}에 할 일 추가`}
+              className="px-4 py-2"
+            />
           </section>
           {visibleUnscheduledTasks.length > 0 ? (
             <section aria-label="날짜 없음">
