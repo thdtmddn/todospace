@@ -41,31 +41,14 @@ export function sortTaskEvents(events: readonly TaskEvent[]): TaskEvent[] {
   }))
 }
 
-/** 이 날이 작업의 마감일인지. 달력 칸에 '마감'을 붙인다. */
-export function isDueOn(event: TaskEvent, day: Date): boolean {
-  return event.data?.dueDate === formatDateKey(day)
-}
-
-function isPlacedOn(event: TaskEvent, day: Date): boolean {
-  const dayStart = startOfDay(day)
-  return event.start < addDays(dayStart, 1) && event.end > dayStart
-}
-
-/**
- * 예정일이 따로 있는 작업의 마감일 칸. 끌어 옮기면 예정일이 바뀌므로
- * 여기서는 끌 수 없게 한다.
- */
-export function isDueCopy(event: TaskEvent, day: Date): boolean {
-  return !event.data?.unscheduled && !isPlacedOn(event, day)
-}
-
-/** 그날 예정된 작업과 그날이 마감인 작업. */
 export function getTaskEventsForDay(
   events: readonly TaskEvent[],
   day: Date
 ): TaskEvent[] {
+  const dayStart = startOfDay(day)
+  const dayEnd = addDays(dayStart, 1)
   return sortTaskEvents(
-    events.filter((event) => isPlacedOn(event, day) || isDueOn(event, day))
+    events.filter((event) => event.start < dayEnd && event.end > dayStart)
   )
 }
 
