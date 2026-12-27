@@ -25,12 +25,12 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  FlagIcon,
   FolderIcon,
   PlusIcon,
   XIcon,
 } from "lucide-react"
 
+import { PriorityFlag } from "@/components/priority-flag"
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
 import { DatePickerPanel } from "@/components/tasks/date-picker-panel"
@@ -844,9 +844,9 @@ function TaskDetailForm({
           <PropertySection
             label="우선순위"
             icon={
-              <FlagIcon
-                aria-hidden="true"
-                className="size-4.5 shrink-0 text-muted-foreground"
+              <PriorityFlag
+                priority={draftPriority}
+                className="size-4.5 shrink-0"
               />
             }
             value={
@@ -878,7 +878,10 @@ function TaskDetailForm({
                       setOpenPanel(null)
                     }}
                   >
-                    {option.label}
+                    <span className="flex items-center gap-2">
+                      <PriorityFlag priority={option.value} />
+                      {option.label}
+                    </span>
                     {selected ? <CheckIcon aria-hidden="true" /> : null}
                   </Button>
                 )

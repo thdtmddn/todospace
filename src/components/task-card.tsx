@@ -3,10 +3,10 @@
 import { Fragment, type ReactNode } from "react"
 import { differenceInCalendarDays, format, isSameYear } from "date-fns"
 import { cn } from "cn"
-import { FlagIcon } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
 import { ItemCard } from "@/components/item-card"
+import { PriorityFlag } from "@/components/priority-flag"
 import {
   TASK_STATUS_COLOR_CLASS_NAME,
   TaskStatusCheckbox,
@@ -112,8 +112,9 @@ export function TaskCard({
       key: "priority",
       node: (
         <span className={cn(priority === "high" && "text-foreground")}>
-          <FlagIcon
-            aria-label="우선순위"
+          <span className="sr-only">우선순위 </span>
+          <PriorityFlag
+            priority={priority}
             className="mr-0.5 inline size-3 align-[-1.5px]"
           />
           {TASK_PRIORITY_LABEL[priority]}
