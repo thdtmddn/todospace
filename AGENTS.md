@@ -1,42 +1,14 @@
 # AGENTS.md
 
-This document defines the tech stack, folder structure, and engineering principles for AI agents and developers working on this repository. Product goals and the platform roadmap are in [README.md](./README.md); read them before making product or UX decisions.
+This document defines the engineering principles for AI agents and developers working on this repository. Product goals, the platform roadmap and the tech stack are in [README.md](./README.md); read them before making product or UX decisions.
 
-## 1. Tech Stack
+## 1. Package Manager
 
-- **Framework**: Next.js 16 (App Router, `src/` directory, Turbopack)
-- **UI**: React 19, TypeScript, Tailwind CSS v4, shadcn/ui, ReUI
-- **Backend / Auth / Database**: Supabase (`@supabase/supabase-js`, `@supabase/ssr`)
-- **Linting**: ESLint (`eslint-config-next`)
-- **Package Manager**: `npm` (keep `package-lock.json` committed)
+Use `npm` and keep `package-lock.json` committed.
 
-## 2. Standard Folder Structure
+## 2. Folder Structure
 
-Maintain the standard Next.js App Router directory layout. Avoid adding unnecessary top-level directories and place files according to the structure below:
-
-```text
-todospace/
-├── AGENTS.md                 # Project guidelines and agent instructions
-├── .env.example              # Environment variable template (tracked in Git)
-├── .env.local                # Local environment variables & secrets (gitignored)
-├── next.config.ts            # Next.js configuration
-├── package.json
-├── tsconfig.json
-├── public/                   # Static assets (images, icons, etc.)
-└── src/
-    ├── proxy.ts              # Next.js 16 request proxy (Supabase Auth session refresh)
-    ├── app/                  # App Router pages, layouts, and Route Handlers
-    │   ├── layout.tsx
-    │   ├── page.tsx
-    │   └── globals.css
-    ├── components/           # Reusable UI components
-    ├── lib/                  # External clients and shared business logic
-    │   └── supabase/
-    │       ├── client.ts     # Supabase browser client (Client Components)
-    │       ├── server.ts     # Supabase server client (RSC, Server Actions, Route Handlers)
-    │       └── proxy.ts      # Session refresh helper
-    └── types/                # Domain types and generated Supabase DB types
-```
+Follow the standard Next.js App Router layout under `src/`. Avoid adding unnecessary top-level directories.
 
 ## 3. Architecture & Development Principles
 
@@ -55,10 +27,7 @@ todospace/
 - **Client Separation**:
   - Browser code: use `createClient()` from `@/lib/supabase/client`.
   - Server code (RSC, Server Actions, Route Handlers): use `await createClient()` from `@/lib/supabase/server`.
-- **Environment Variables**:
-  - `NEXT_PUBLIC_SUPABASE_URL`
-  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-  - Never prefix `service_role` or secret keys with `NEXT_PUBLIC_` or expose them to the browser.
+- **Environment Variables**: Never prefix `service_role` or secret keys with `NEXT_PUBLIC_` or expose them to the browser.
 - **Auth Verification**: Never trust raw session cookies on the server for authorization. Verify users with `supabase.auth.getClaims()` (or `getUser()` when needed).
 - **Row Level Security (RLS)**:
   - Enable RLS on every table in the `public` schema.
@@ -103,15 +72,8 @@ Always verify that `npm run lint` and `npm run build` pass before finishing a ta
 
 ## 5. Git Conventions
 
-- **Remote Repository**: `https://github.com/thdtmddn/todospace.git`
 - **Branches**: Commit only on the `main` branch. Do not create feature/fix branches. `publish` is the deployment branch: never commit on it directly (see Environments).
-- **Commit Messages**: Follow Conventional Commits:
-  - `feat:` New feature
-  - `fix:` Bug fix
-  - `refactor:` Code restructuring without behavior change
-  - `style:` UI/styling or formatting changes
-  - `docs:` Documentation updates
-  - `chore:` Build, dependencies, or configuration changes
+- **Commit Messages**: Follow Conventional Commits.
 - **Automatic Commit Rule**: After completing all tasks requested in a single user message, automatically commit the changes with a clear, descriptive Conventional Commit message written based on what was done.
 - Never commit `.env.local` or any sensitive credentials.
 

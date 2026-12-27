@@ -14,7 +14,7 @@
 ## 기술 스택
 
 - **Framework**: Next.js 16 (App Router, Turbopack)
-- **UI**: React 19, TypeScript, Tailwind CSS v4
+- **UI**: React 19, TypeScript, Tailwind CSS v4, shadcn/ui, ReUI
 - **Backend / Auth / DB**: Supabase (`@supabase/supabase-js`, `@supabase/ssr`)
 
 ## 시작하기
@@ -58,4 +58,4 @@ git push origin main:publish
 
 ## 문서
 
-- 프로젝트 원칙, 폴더 구조, Supabase/Git 컨벤션은 [AGENTS.md](./AGENTS.md)를 참고하세요.
+- 개발 원칙과 Supabase/Git 컨벤션은 [AGENTS.md](./AGENTS.md)를 참고하세요.
