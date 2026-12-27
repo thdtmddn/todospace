@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Product goals, tech stack, coding/Supabase rules and Git conventions live in AGENTS.md:
+Product goals live in README.md. Tech stack, coding/Supabase rules and Git conventions live in AGENTS.md:
 
 @AGENTS.md
 

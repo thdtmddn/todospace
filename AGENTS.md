@@ -1,19 +1,8 @@
 # AGENTS.md
 
-This document defines the product vision, tech stack, folder structure, and engineering principles for AI agents and developers working on this repository.
+This document defines the tech stack, folder structure, and engineering principles for AI agents and developers working on this repository. Product goals and the platform roadmap are in [README.md](./README.md); read them before making product or UX decisions.
 
-## 1. Project Overview & Core Goal
-
-- **Project**: TodoSpace (`todospace`) — To-Do List Web Application
-- **Problem Statement**: Existing to-do list apps often require *complex, difficult initial setup in order to manage tasks systematically*.
-- **Core Goal**: **"Enable systematic and detailed task management through an easy, intuitive user experience."**
-  - Anyone should be able to capture and organize tasks immediately without complicated upfront configuration.
-  - Follow **Progressive Disclosure**: start with effortless, minimal task entry, and let users naturally structure and refine tasks (subtasks, schedules, priorities, context, etc.) only when needed.
-- **Platform Roadmap**:
-  1. **Phase 1 (Current)**: Next.js **desktop web** application first (wide-screen layout, fast capture/organization, keyboard-friendly UX).
-  2. **Phase 2 (Planned)**: **Mobile** version (keep domain logic and data layers cleanly decoupled from UI components for reuse).
-
-## 2. Tech Stack
+## 1. Tech Stack
 
 - **Framework**: Next.js 16 (App Router, `src/` directory, Turbopack)
 - **UI**: React 19, TypeScript, Tailwind CSS v4, shadcn/ui, ReUI
@@ -21,7 +10,7 @@ This document defines the product vision, tech stack, folder structure, and engi
 - **Linting**: ESLint (`eslint-config-next`)
 - **Package Manager**: `npm` (keep `package-lock.json` committed)
 
-## 3. Standard Folder Structure
+## 2. Standard Folder Structure
 
 Maintain the standard Next.js App Router directory layout. Avoid adding unnecessary top-level directories and place files according to the structure below:
 
@@ -49,7 +38,7 @@ todospace/
     └── types/                # Domain types and generated Supabase DB types
 ```
 
-## 4. Architecture & Development Principles
+## 3. Architecture & Development Principles
 
 ### UX & Product Design
 - **Low Barrier to Entry**: Never force complex boards, projects, or custom field setup before a user can start managing tasks.
@@ -77,7 +66,7 @@ todospace/
   - Include both `USING` and `WITH CHECK` clauses on `UPDATE` policies.
   - Never use `user_metadata` for authorization decisions, as it is user-editable.
 
-## 5. Development Commands & Verification
+## 4. Development Commands & Verification
 
 ### Before Starting Any Task: Check the Servers
 Check that all of these are running, and start whatever is not:
@@ -112,7 +101,7 @@ npm run build    # Run production build and TypeScript type check
 
 Always verify that `npm run lint` and `npm run build` pass before finishing a task.
 
-## 6. Git Conventions
+## 5. Git Conventions
 
 - **Remote Repository**: `https://github.com/thdtmddn/todospace.git`
 - **Branches**: Commit only on the `main` branch. Do not create feature/fix branches. `publish` is the deployment branch: never commit on it directly (see Environments).
