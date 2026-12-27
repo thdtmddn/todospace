@@ -28,13 +28,8 @@ async function BooksDataSection() {
     fetchBookTabs(supabase),
     fetchBooks(supabase),
   ])
-  const syncKey = `${tabs.map((tab) => tab.id).join(",")}|${books
-    .map((book) => `${book.id}:${book.tabId ?? ""}`)
-    .join(",")}`
 
-  return (
-    <BooksWorkspace key={syncKey} initialTabs={tabs} initialBooks={books} />
-  )
+  return <BooksWorkspace initialTabs={tabs} initialBooks={books} />
 }
 
 export default function BooksPage() {

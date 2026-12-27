@@ -3,29 +3,29 @@
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react"
 import {
-  addDays,
   differenceInCalendarDays,
   format,
-  isSameDay,
   isSameYear,
-  isWeekend,
-  nextMonday,
-  nextSaturday,
   startOfDay,
 } from "date-fns"
 import { ko } from "date-fns/locale"
 import { cn } from "cn"
 import {
+  CalendarClockIcon,
   CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  FlagIcon,
   FolderIcon,
   PlusIcon,
   XIcon,
@@ -33,8 +33,8 @@ import {
 
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
+import { DatePickerPanel } from "@/components/tasks/date-picker-panel"
 import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
 import {
   Collapsible,
   CollapsibleContent,
@@ -54,19 +54,25 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { NEW_TASK_DRAFT_ID } from "@/lib/calendar-tasks"
+import { formatDateKey, parseDateKey } from "@/lib/date-key"
 import {
   addChildSubtask,
   addRootSubtask,
+  applyStatusChange,
   countSubtasks,
   createSubtaskItem,
   normalizeSubtasksForSave,
+  reconcileTaskTree,
   removeSubtask,
   updateSubtask,
 } from "@/lib/subtasks"
 import {
   MAX_SUBTASK_DEPTH,
+  TASK_PRIORITY_LABEL,
+  TASK_PRIORITY_OPTIONS,
   type CalendarTaskData,
   type SubtaskItem,
+  type TaskPriority,
   type TaskStatus,
 } from "@/types/calendar"
 import type { ProjectItem } from "@/types/project"
@@ -87,17 +93,21 @@ function formatRelativeDay(diff: number) {
   return diff > 0 ? `${diff}일 뒤` : `${-diff}일 지남`
 }
 
-function getQuickDates() {
-  const today = startOfDay(new Date())
-  return [
-    { label: "오늘", date: today },
-    { label: "내일", date: addDays(today, 1) },
-    {
-      label: "이번 주말",
-      date: isWeekend(today) ? today : nextSaturday(today),
-    },
-    { label: "다음 주", date: nextMonday(today) },
-  ]
+/** 오른쪽 열에 보이는 날짜 값 */
+function DateValue({ date, overdue }: { date: Date; overdue: boolean }) {
+  return (
+    <>
+      {formatTaskDate(date)}
+      <span
+        className={cn(
+          "ml-2 text-[13px] font-normal",
+          overdue ? "text-destructive" : "text-muted-foreground"
+        )}
+      >
+        {formatRelativeDay(differenceInCalendarDays(date, new Date()))}
+      </span>
+    </>
+  )
 }
 
 export interface TaskDetailSavePayload {
@@ -109,7 +119,32 @@ export interface TaskDetailSavePayload {
   projectId: string | null
   projectName?: string
   description: string
+  priority: TaskPriority
+  /** yyyy-MM-dd, null이면 마감일 없음 */
+  dueDate: string | null
   subtasks: SubtaskItem[]
+}
+
+/** 저장할 내용이 같은지 비교하기 위한 값 */
+function toCompareKey(payload: TaskDetailSavePayload) {
+  const subtasks = (items: SubtaskItem[]): unknown[] =>
+    items.map((item) => [
+      item.id,
+      item.title,
+      item.status,
+      subtasks(item.children),
+    ])
+
+  return JSON.stringify([
+    payload.title,
+    payload.date && formatDateKey(payload.date),
+    payload.status,
+    payload.projectId,
+    payload.description,
+    payload.priority,
+    payload.dueDate,
+    subtasks(payload.subtasks),
+  ])
 }
 
 interface SubtaskRowProps {
@@ -119,10 +154,8 @@ interface SubtaskRowProps {
   autoFocusId: string | null
   expandedIds: Record<string, boolean>
   onToggleExpand: (id: string, open: boolean) => void
-  onUpdateSubtask: (
-    id: string,
-    patch: Partial<Pick<SubtaskItem, "title" | "status">>
-  ) => void
+  onTitleChange: (id: string, title: string) => void
+  onStatusChange: (id: string, status: TaskStatus) => void
   onAddChildSubtask: (parentId: string) => void
   onAddSiblingSubtask: (parentId: string | null) => void
   onRemoveSubtask: (id: string) => void
@@ -135,7 +168,8 @@ function SubtaskRow({
   autoFocusId,
   expandedIds,
   onToggleExpand,
-  onUpdateSubtask,
+  onTitleChange,
+  onStatusChange,
   onAddChildSubtask,
   onAddSiblingSubtask,
   onRemoveSubtask,
@@ -166,16 +200,12 @@ function SubtaskRow({
         <TaskStatusCheckbox
           status={item.status}
           taskTitle={item.title || `${depth}단계 하위 작업`}
-          onStatusChange={(nextStatus) =>
-            onUpdateSubtask(item.id, { status: nextStatus })
-          }
+          onStatusChange={(nextStatus) => onStatusChange(item.id, nextStatus)}
         />
 
         <Input
           value={item.title}
-          onChange={(event) =>
-            onUpdateSubtask(item.id, { title: event.target.value })
-          }
+          onChange={(event) => onTitleChange(item.id, event.target.value)}
           onKeyDown={handleTitleKeyDown}
           autoFocus={item.id === autoFocusId}
           placeholder={`${depth}단계 하위 작업 입력...`}
@@ -280,7 +310,8 @@ function SubtaskRow({
                 autoFocusId={autoFocusId}
                 expandedIds={expandedIds}
                 onToggleExpand={onToggleExpand}
-                onUpdateSubtask={onUpdateSubtask}
+                onTitleChange={onTitleChange}
+                onStatusChange={onStatusChange}
                 onAddChildSubtask={onAddChildSubtask}
                 onAddSiblingSubtask={onAddSiblingSubtask}
                 onRemoveSubtask={onRemoveSubtask}
@@ -363,6 +394,12 @@ interface TaskDetailFormProps {
   projects: ProjectItem[]
   onSave: (payload: TaskDetailSavePayload) => void
   onClose: () => void
+  /** 창 바깥 클릭과 Esc가 저장을 거쳐 닫히게 한다. */
+  ref: Ref<TaskDetailFormHandle>
+}
+
+interface TaskDetailFormHandle {
+  close: () => void
 }
 
 function TaskDetailForm({
@@ -370,6 +407,7 @@ function TaskDetailForm({
   projects,
   onSave,
   onClose,
+  ref,
 }: TaskDetailFormProps) {
   const [draftTitle, setDraftTitle] = useState(task.title)
   const [draftStatus, setDraftStatus] = useState<TaskStatus>(
@@ -377,9 +415,6 @@ function TaskDetailForm({
   )
   const [draftDate, setDraftDate] = useState<Date | null>(() =>
     task.data?.unscheduled ? null : startOfDay(task.start)
-  )
-  const [calendarMonth, setCalendarMonth] = useState<Date>(
-    () => draftDate ?? new Date()
   )
   const [draftProjectId, setDraftProjectId] = useState<string | null>(() => {
     if (task.data?.projectId !== undefined) {
@@ -406,12 +441,35 @@ function TaskDetailForm({
     task.data?.description ?? ""
   )
   const [newSubtaskTitle, setNewSubtaskTitle] = useState("")
-  const [openPanel, setOpenPanel] = useState<"project" | "date" | null>(null)
+  const [draftPriority, setDraftPriority] = useState<TaskPriority>(
+    task.data?.priority ?? "none"
+  )
+  const [draftDueDate, setDraftDueDate] = useState<string | null>(
+    task.data?.dueDate ?? null
+  )
+  const [openPanel, setOpenPanel] = useState<
+    "project" | "date" | "due" | "priority" | null
+  >(null)
+  // 열었을 때의 내용. 이것과 같으면 저장하지 않는다.
+  const [original] = useState<TaskDetailSavePayload>(() => ({
+    id: task.id,
+    title: task.title.trim(),
+    date: draftDate,
+    status: draftStatus,
+    projectId: draftProjectId,
+    description: draftDescription,
+    priority: draftPriority,
+    dueDate: draftDueDate,
+    subtasks: normalizeSubtasksForSave(draftSubtasks),
+  }))
+  const closedRef = useRef(false)
   const isNewTask = task.id === NEW_TASK_DRAFT_ID
   const saveLabel = isNewTask ? "작업 추가" : "저장"
   const dayDiff = draftDate
     ? differenceInCalendarDays(draftDate, new Date())
     : 0
+  const dueDate = draftDueDate ? parseDateKey(draftDueDate) : null
+  const dueDiff = dueDate ? differenceInCalendarDays(dueDate, new Date()) : 0
   const isDone = draftStatus === "done"
 
   const subtaskCounts = useMemo(
@@ -440,11 +498,19 @@ function TaskDetailForm({
     handleAddChildSubtask(parentId)
   }
 
-  const handleUpdateSubtask = (
-    targetId: string,
-    patch: Partial<Pick<SubtaskItem, "title" | "status">>
-  ) => {
-    setDraftSubtasks((current) => updateSubtask(current, targetId, patch))
+  const handleSubtaskTitleChange = (targetId: string, title: string) => {
+    setDraftSubtasks((current) => updateSubtask(current, targetId, { title }))
+  }
+
+  /** 작업과 하위 작업의 상태는 함께 움직인다(D12). */
+  const handleStatusChange = (targetId: string, status: TaskStatus) => {
+    const next = applyStatusChange(
+      { id: task.id, status: draftStatus, subtasks: draftSubtasks },
+      targetId,
+      status
+    )
+    setDraftStatus(next.status)
+    setDraftSubtasks(next.subtasks)
   }
 
   const handleRemoveSubtask = (targetId: string) => {
@@ -485,62 +551,65 @@ function TaskDetailForm({
     }
   }
 
-  const handleSelectDate = (date: Date | null) => {
-    setDraftDate(date ? startOfDay(date) : null)
-    if (date) setCalendarMonth(date)
-  }
+  /** 저장할 것이 있으면 저장하고 닫는다. 닫는 모든 동작이 여기를 지난다. */
+  const handleClose = useCallback(() => {
+    // Esc와 바깥 클릭처럼 닫기가 겹쳐도 한 번만 저장한다.
+    if (closedRef.current) return
+    closedRef.current = true
 
-  const handleSave = useCallback(() => {
-    onSave({
+    const edited: TaskDetailSavePayload = {
       id: task.id,
-      title: draftTitle.trim() || task.title,
+      title: draftTitle.trim() || task.title.trim(),
       date: draftDate && startOfDay(draftDate),
       status: draftStatus,
       projectId: draftProjectId,
       projectName: selectedProject?.name,
       description: draftDescription,
+      priority: draftPriority,
+      dueDate: draftDueDate,
       subtasks: normalizeSubtasksForSave(withNewSubtask(draftSubtasks)),
-    })
+    }
+
+    if (toCompareKey(edited) !== toCompareKey(original)) {
+      const { status, subtasks } = reconcileTaskTree(original, edited)
+      onSave({ ...edited, status, subtasks })
+    }
     onClose()
   }, [
     draftDate,
     draftDescription,
+    draftDueDate,
+    draftPriority,
     draftProjectId,
     draftStatus,
     draftSubtasks,
     draftTitle,
     onClose,
     onSave,
+    original,
     selectedProject?.name,
     task.id,
     task.title,
     withNewSubtask,
   ])
 
+  useImperativeHandle(ref, () => ({ close: handleClose }), [handleClose])
+
   useEffect(() => {
     const handleGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.isComposing) return
 
+      // Esc는 Dialog가 처리한다(열린 팝업이 있으면 팝업만 닫힌다).
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault()
-        handleSave()
-        return
-      }
-
-      if (event.key === "Escape") {
-        // Let an open nested popup (status menu) consume Esc first.
-        const hasOpenPopup = document.querySelector(
-          '[data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"]'
-        )
-        if (hasOpenPopup) return
-        handleSave()
+        handleClose()
       }
     }
 
     window.addEventListener("keydown", handleGlobalKeyDown, true)
     return () =>
       window.removeEventListener("keydown", handleGlobalKeyDown, true)
-  }, [handleSave])
+  }, [handleClose])
 
   return (
     <>
@@ -558,7 +627,7 @@ function TaskDetailForm({
             status={draftStatus}
             taskTitle={draftTitle || "할 일"}
             large
-            onStatusChange={setDraftStatus}
+            onStatusChange={(status) => handleStatusChange(task.id, status)}
           />
           <Input
             value={draftTitle}
@@ -579,28 +648,10 @@ function TaskDetailForm({
               render={
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon-lg"
-                  className="size-11 rounded-full text-muted-foreground"
-                  aria-label="취소하고 닫기"
-                  onClick={onClose}
-                />
-              }
-            >
-              <XIcon aria-hidden="true" className="size-5" />
-            </TooltipTrigger>
-            <TooltipContent side="bottom">취소</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
                   size="icon-lg"
                   className="size-11 rounded-full"
                   aria-label={saveLabel}
-                  disabled={!draftTitle.trim()}
-                  onClick={handleSave}
+                  onClick={handleClose}
                 />
               }
             >
@@ -648,7 +699,8 @@ function TaskDetailForm({
                   autoFocusId={autoFocusId}
                   expandedIds={expandedIds}
                   onToggleExpand={handleToggleExpand}
-                  onUpdateSubtask={handleUpdateSubtask}
+                  onTitleChange={handleSubtaskTitleChange}
+                  onStatusChange={handleStatusChange}
                   onAddChildSubtask={handleAddChildSubtask}
                   onAddSiblingSubtask={handleAddSiblingSubtask}
                   onRemoveSubtask={handleRemoveSubtask}
@@ -735,73 +787,103 @@ function TaskDetailForm({
                 aria-hidden="true"
                 className={cn(
                   "size-4.5 shrink-0",
-                  dayDiff < 0 ? "text-destructive" : "text-muted-foreground"
+                  dayDiff < 0 && !isDone
+                    ? "text-destructive"
+                    : "text-muted-foreground"
                 )}
               />
             }
             value={
               draftDate ? (
-                <>
-                  {formatTaskDate(draftDate)}
-                  <span
-                    className={cn(
-                      "ml-2 text-[13px] font-normal",
-                      dayDiff < 0
-                        ? "text-destructive"
-                        : "text-muted-foreground"
-                    )}
-                  >
-                    {formatRelativeDay(dayDiff)}
-                  </span>
-                </>
+                <DateValue
+                  date={draftDate}
+                  overdue={dayDiff < 0 && !isDone}
+                />
               ) : null
             }
             open={openPanel === "date"}
             onOpenChange={(open) => setOpenPanel(open ? "date" : null)}
           >
-            <div className="grid grid-cols-4 gap-1.5">
-              {getQuickDates().map((quick) => {
-                const selected =
-                  draftDate !== null && isSameDay(quick.date, draftDate)
+            <DatePickerPanel
+              value={draftDate}
+              onChange={setDraftDate}
+              clearLabel="날짜 없음"
+            />
+          </PropertySection>
+
+          <PropertySection
+            label="마감일"
+            icon={
+              <CalendarClockIcon
+                aria-hidden="true"
+                className={cn(
+                  "size-4.5 shrink-0",
+                  dueDiff < 0 && !isDone
+                    ? "text-destructive"
+                    : "text-muted-foreground"
+                )}
+              />
+            }
+            value={
+              dueDate ? (
+                <DateValue date={dueDate} overdue={dueDiff < 0 && !isDone} />
+              ) : null
+            }
+            open={openPanel === "due"}
+            onOpenChange={(open) => setOpenPanel(open ? "due" : null)}
+          >
+            <DatePickerPanel
+              value={dueDate}
+              onChange={(date) =>
+                setDraftDueDate(date ? formatDateKey(date) : null)
+              }
+              clearLabel="마감일 없음"
+            />
+          </PropertySection>
+
+          <PropertySection
+            label="우선순위"
+            icon={
+              <FlagIcon
+                aria-hidden="true"
+                className="size-4.5 shrink-0 text-muted-foreground"
+              />
+            }
+            value={
+              draftPriority === "none"
+                ? null
+                : TASK_PRIORITY_LABEL[draftPriority]
+            }
+            open={openPanel === "priority"}
+            onOpenChange={(open) => setOpenPanel(open ? "priority" : null)}
+          >
+            <div
+              role="radiogroup"
+              aria-label="우선순위"
+              className="flex flex-col gap-0.5"
+            >
+              {TASK_PRIORITY_OPTIONS.map((option) => {
+                const selected = draftPriority === option.value
                 return (
                   <Button
-                    key={quick.label}
+                    key={option.value}
                     type="button"
-                    variant={selected ? "default" : "secondary"}
-                    aria-pressed={selected}
-                    className="h-13 flex-col gap-0.5 px-0"
-                    onClick={() => handleSelectDate(quick.date)}
+                    role="radio"
+                    aria-checked={selected}
+                    variant={selected ? "secondary" : "ghost"}
+                    size="lg"
+                    className="justify-between"
+                    onClick={() => {
+                      setDraftPriority(option.value)
+                      setOpenPanel(null)
+                    }}
                   >
-                    <span className="text-[13px] font-semibold">
-                      {quick.label}
-                    </span>
-                    <span className="text-xs font-normal opacity-70">
-                      {format(quick.date, "d일 EEE", { locale: ko })}
-                    </span>
+                    {option.label}
+                    {selected ? <CheckIcon aria-hidden="true" /> : null}
                   </Button>
                 )
               })}
             </div>
-            <Button
-              type="button"
-              variant={draftDate ? "secondary" : "default"}
-              aria-pressed={draftDate === null}
-              size="lg"
-              onClick={() => handleSelectDate(null)}
-            >
-              날짜 없음
-            </Button>
-            <Calendar
-              mode="single"
-              required
-              className="mx-auto w-full max-w-xs bg-transparent p-0"
-              classNames={{ root: "w-full" }}
-              selected={draftDate ?? undefined}
-              month={calendarMonth}
-              onMonthChange={setCalendarMonth}
-              onSelect={handleSelectDate}
-              locale={ko}
-            />
           </PropertySection>
         </div>
       </div>
@@ -824,8 +906,19 @@ export function TaskDetailDialog({
   onOpenChange,
   onSave,
 }: TaskDetailDialogProps) {
+  const formRef = useRef<TaskDetailFormHandle>(null)
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && formRef.current) {
+          formRef.current.close()
+          return
+        }
+        onOpenChange(nextOpen)
+      }}
+    >
       <DialogContent
         showCloseButton={false}
         overlayClassName="bg-black/50 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
@@ -834,6 +927,7 @@ export function TaskDetailDialog({
         {task ? (
           <TaskDetailForm
             key={task.id}
+            ref={formRef}
             task={task}
             projects={projects}
             onSave={onSave}

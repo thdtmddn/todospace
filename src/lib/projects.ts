@@ -1,21 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import { fetchSubtaskTrees } from "@/lib/calendar-tasks"
-import type { SubtaskItem, TaskStatus } from "@/types/calendar"
+import { fetchSubtaskTrees, fetchTaskRecords } from "@/lib/calendar-tasks"
+import { countTaskLeaves } from "@/lib/subtasks"
+import type { TaskRecord } from "@/types/calendar"
 import type { Database, Tables } from "@/types/database"
 import type { ProjectItem, ProjectProgressSummary } from "@/types/project"
 
 type DbClient = SupabaseClient<Database>
 type ProjectRow = Tables<"projects">
-
-export interface ProjectTaskItem {
-  id: string
-  title: string
-  scheduledDate: string | null
-  status: TaskStatus
-  description: string
-  subtasks: SubtaskItem[]
-}
 
 function mapProjectRow(row: ProjectRow): ProjectItem {
   return {
@@ -67,44 +59,20 @@ export async function fetchProjectById(
 export async function fetchProjectTasks(
   supabase: DbClient,
   projectId: string
-): Promise<ProjectTaskItem[]> {
-  const { data, error } = await supabase
-    .from("tasks")
-    .select("id, title, scheduled_date, status, description")
-    .eq("project_id", projectId)
-    .order("scheduled_date", { ascending: true })
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true })
-
-  if (error) {
-    throw error
-  }
-
-  const rows = data ?? []
-  const subtaskTrees = await fetchSubtaskTrees(
-    supabase,
-    rows.map((row) => row.id)
-  )
-
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    scheduledDate: row.scheduled_date,
-    status: row.status,
-    description: row.description,
-    subtasks: subtaskTrees.get(row.id) ?? [],
-  }))
+): Promise<TaskRecord[]> {
+  return fetchTaskRecords(supabase, projectId)
 }
 
 export async function fetchProjectSummaries(
   supabase: DbClient
 ): Promise<ProjectProgressSummary[]> {
-  const [projects, tasksResult] = await Promise.all([
+  const [projects, tasksResult, subtaskTrees] = await Promise.all([
     fetchProjects(supabase),
     supabase
       .from("tasks")
-      .select("project_id, status")
+      .select("id, project_id, status")
       .not("project_id", "is", null),
+    fetchSubtaskTrees(supabase),
   ])
 
   if (tasksResult.error) {
@@ -122,10 +90,12 @@ export async function fetchProjectSummaries(
       total: 0,
       completed: 0,
     }
-    current.total += 1
-    if (row.status === "done") {
-      current.completed += 1
-    }
+    const leaves = countTaskLeaves({
+      status: row.status,
+      subtasks: subtaskTrees.get(row.id) ?? [],
+    })
+    current.total += leaves.total
+    current.completed += leaves.completed
     countsByProject.set(row.project_id, current)
   }
 

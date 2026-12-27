@@ -184,7 +184,9 @@ export type Database = {
           completed_at: string | null
           created_at: string
           description: string
+          due_date: string | null
           id: string
+          priority: Database["public"]["Enums"]["task_priority"]
           project_id: string | null
           scheduled_date: string | null
           sort_order: number
@@ -198,7 +200,9 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           description?: string
+          due_date?: string | null
           id?: string
+          priority?: Database["public"]["Enums"]["task_priority"]
           project_id?: string | null
           scheduled_date?: string | null
           sort_order?: number
@@ -211,7 +215,9 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           description?: string
+          due_date?: string | null
           id?: string
+          priority?: Database["public"]["Enums"]["task_priority"]
           project_id?: string | null
           scheduled_date?: string | null
           sort_order?: number
@@ -238,6 +244,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      task_priority: "none" | "low" | "medium" | "high"
       task_status: "todo" | "in_progress" | "in_review" | "done"
     }
     CompositeTypes: {
@@ -366,6 +373,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      task_priority: ["none", "low", "medium", "high"],
       task_status: ["todo", "in_progress", "in_review", "done"],
     },
   },

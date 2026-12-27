@@ -1,7 +1,10 @@
 "use client"
 
 import {
+  useEffect,
+  useEffectEvent,
   useState,
+  useSyncExternalStore,
   type MouseEvent,
   type ReactNode,
 } from "react"
@@ -23,6 +26,7 @@ import {
   MoreHorizontalIcon,
   PaletteIcon,
   PlusIcon,
+  SearchIcon,
   SettingsIcon,
   SunIcon,
   UserIcon,
@@ -39,6 +43,7 @@ import {
   NewBookAction,
   NewProjectAction,
 } from "@/components/sidebar-create-actions"
+import { TaskSearch } from "@/components/search/task-search"
 import { SidebarItemMenu } from "@/components/sidebar-item-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -67,7 +72,13 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarSeparator,
+  useSidebar,
 } from "@/components/ui/sidebar"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 interface Workspace {
   id: string
@@ -125,6 +136,26 @@ function preventNativeContextMenu(event: MouseEvent<HTMLDivElement>) {
   if (event.currentTarget.contains(event.target as Node)) {
     event.preventDefault()
   }
+}
+
+const subscribeNothing = () => () => {}
+
+/** macOS인지 여부. 서버와 hydration 중에는 false다. */
+function useIsMac() {
+  return useSyncExternalStore(
+    subscribeNothing,
+    () => /Mac|iPhone|iPad/.test(navigator.userAgent),
+    () => false
+  )
+}
+
+// 모바일 사이드바(시트)를 뺀 다이얼로그가 화면에 떠 있는지 확인한다.
+function isDialogOpen() {
+  return Array.from(
+    document.querySelectorAll(
+      '[role="dialog"]:not([data-mobile="true"]), [role="alertdialog"]'
+    )
+  ).some((dialog) => dialog.checkVisibility())
 }
 
 function BrandMark({ className }: { className?: string }) {
@@ -238,8 +269,9 @@ function WorkspaceSwitcher({
   )
 }
 
-function PrimaryNav() {
+function PrimaryNav({ onSearch }: { onSearch: () => void }) {
   const pathname = usePathname()
+  const searchShortcut = useIsMac() ? "⌘K" : "Ctrl+K"
 
   return (
     <SidebarGroup>
@@ -270,6 +302,23 @@ function PrimaryNav() {
               </SidebarMenuItem>
             )
           })}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              type="button"
+              aria-keyshortcuts="Control+K Meta+K"
+              tooltip={`검색 (${searchShortcut})`}
+              onClick={onSearch}
+            >
+              <SearchIcon aria-hidden="true" />
+              <span>검색</span>
+              <span
+                aria-hidden="true"
+                className="text-sidebar-foreground/50 ml-auto text-xs group-data-[collapsible=icon]:hidden"
+              >
+                {searchShortcut}
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
@@ -290,7 +339,8 @@ function BooksNav({
       <div className="group/header relative">
         <SidebarGroupLabel
           render={<Link href="/books" />}
-          className="transition-colors hover:text-sidebar-foreground"
+          // 접힌 상태의 투명한 제목이 위 메뉴의 클릭을 가로채지 않게 한다.
+          className="transition-colors hover:text-sidebar-foreground group-data-[collapsible=icon]:pointer-events-none"
         >
           Books
         </SidebarGroupLabel>
@@ -339,7 +389,8 @@ function ProjectsNav({ projects }: { projects: readonly ProjectItem[] }) {
       <div className="group/header relative">
         <SidebarGroupLabel
           render={<Link href="/projects" />}
-          className="transition-colors hover:text-sidebar-foreground"
+          // 접힌 상태의 투명한 제목이 위 메뉴의 클릭을 가로채지 않게 한다.
+          className="transition-colors hover:text-sidebar-foreground group-data-[collapsible=icon]:pointer-events-none"
         >
           Projects
         </SidebarGroupLabel>
@@ -522,8 +573,17 @@ export function AppSidebar({
   const [newTaskDraft, setNewTaskDraft] =
     useState<CalendarEvent<CalendarTaskData> | null>(null)
   const pathname = usePathname()
+  const { isMobile, state, setOpenMobile } = useSidebar()
+  const [searchOpen, setSearchOpen] = useState(false)
+  const isMac = useIsMac()
+
+  const openSearch = () => {
+    setOpenMobile(false)
+    setSearchOpen(true)
+  }
 
   const handleNewTask = () => {
+    setOpenMobile(false)
     // 캘린더에서는 선택한 날짜로 만들도록 캘린더가 직접 팝업을 연다.
     if (pathname === "/calendar") {
       requestNewTask()
@@ -536,41 +596,100 @@ export function AppSidebar({
     setNewTaskDraft(createDraftCalendarTask(new Date(), currentProject))
   }
 
+  // Alt+N은 '새 작업' 버튼과 같다. 한글 자판에서도 되도록 물리 키로 확인한다.
+  const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    // Ctrl+K(macOS는 Cmd+K)는 검색을 열고 닫는다.
+    const searchModifier = isMac ? event.metaKey : event.ctrlKey
+    const otherModifier = isMac ? event.ctrlKey : event.metaKey
+    if (event.code === "KeyK" && searchModifier) {
+      if (otherModifier || event.altKey || event.shiftKey) return
+      event.preventDefault()
+      if (event.repeat) return
+      if (searchOpen) setSearchOpen(false)
+      else if (!isDialogOpen()) openSearch()
+      return
+    }
+
+    if (event.code !== "KeyN" || !event.altKey) return
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.repeat || isDialogOpen()) return
+    event.preventDefault()
+    handleNewTask()
+  })
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => handleShortcut(event)
+    window.addEventListener("keydown", listener)
+    return () => window.removeEventListener("keydown", listener)
+  }, [])
+
   return (
-    <Sidebar
-      variant="inset"
-      collapsible="icon"
-      onContextMenu={preventNativeContextMenu}
-    >
-      <SidebarHeader>
-        <WorkspaceSwitcher workspace={workspace} onSelect={setWorkspace} />
-      </SidebarHeader>
+    <>
+      <Sidebar
+        variant="inset"
+        collapsible="icon"
+        onContextMenu={preventNativeContextMenu}
+      >
+        <SidebarHeader>
+          <WorkspaceSwitcher workspace={workspace} onSelect={setWorkspace} />
+        </SidebarHeader>
 
-      <SidebarContent role="navigation" aria-label="주요 메뉴">
-        <PrimaryNav />
-        <BooksNav books={initialBooks} bookTabs={initialBookTabs} />
-        <ProjectsNav projects={initialProjects} />
-      </SidebarContent>
-
-      <SidebarFooter>
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          className="w-full group-data-[collapsible=icon]:hidden"
-          onClick={handleNewTask}
+        <SidebarContent
+          role="navigation"
+          aria-label="주요 메뉴"
+          // 모바일에서는 링크를 따라가면 사이드바를 닫는다.
+          onClick={(event) => {
+            if ((event.target as Element).closest("a[href]")) {
+              setOpenMobile(false)
+            }
+          }}
         >
-          새 작업
-        </Button>
-        <SidebarSeparator className="mx-0" />
-        <AccountMenu />
-      </SidebarFooter>
+          <PrimaryNav onSearch={openSearch} />
+          <BooksNav books={initialBooks} bookTabs={initialBookTabs} />
+          <ProjectsNav projects={initialProjects} />
+        </SidebarContent>
 
+        <SidebarFooter>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  aria-label="새 작업"
+                  aria-keyshortcuts="Alt+N"
+                  className="w-full group-data-[collapsible=icon]:size-8"
+                  onClick={handleNewTask}
+                />
+              }
+            >
+              <PlusIcon
+                className="hidden group-data-[collapsible=icon]:block"
+                aria-hidden="true"
+              />
+              <span className="group-data-[collapsible=icon]:hidden">
+                새 작업
+              </span>
+            </TooltipTrigger>
+            <TooltipContent
+              side={state === "collapsed" && !isMobile ? "right" : "top"}
+            >
+              새 작업 (Alt+N)
+            </TooltipContent>
+          </Tooltip>
+          <SidebarSeparator className="mx-0" />
+          <AccountMenu />
+        </SidebarFooter>
+      </Sidebar>
+
+      {/* 모바일에서 사이드바가 닫혀도 남아 있도록 밖에 둔다. */}
       <NewTaskDialog
         draft={newTaskDraft}
         projects={[...initialProjects]}
         onClose={() => setNewTaskDraft(null)}
       />
-    </Sidebar>
+      <TaskSearch open={searchOpen} onOpenChange={setSearchOpen} />
+    </>
   )
 }

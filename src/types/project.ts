@@ -10,6 +10,7 @@ export interface ProjectItem {
 
 export interface ProjectProgressSummary extends ProjectItem {
   progress: number
+  /** 아래 두 값은 최하위 항목(countTaskLeaves) 기준이다. */
   completedTasks: number
   totalTasks: number
 }

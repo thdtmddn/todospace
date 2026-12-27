@@ -23,7 +23,8 @@ export const TASK_STATUS_COLOR_CLASS_NAME: Record<TaskStatus, string> = {
     "border-[#60a5fa]/50 bg-[#93c5fd]/30 text-[#2563eb]! [&>svg]:text-[#2563eb]! dark:border-[#93c5fd]/45 dark:bg-[#93c5fd]/25 dark:text-[#93c5fd]! dark:[&>svg]:text-[#93c5fd]!",
   in_review:
     "border-[#4ade80]/55 bg-[#7ee068]/30 text-[#15803d]! [&>svg]:text-[#15803d]! dark:border-[#7ee068]/45 dark:bg-[#7ee068]/25 dark:text-[#7ee068]! dark:[&>svg]:text-[#7ee068]!",
-  done: "border-primary bg-primary text-primary-foreground! [&>svg]:text-primary-foreground!",
+  // dark:bg-primary가 없으면 outline 배지의 어두운 배경이 덮어 글자가 안 보인다.
+  done: "border-primary bg-primary text-primary-foreground! [&>svg]:text-primary-foreground! dark:bg-primary",
 }
 
 function TaskStatusGlyph({

@@ -11,7 +11,7 @@ interface ItemCardProps {
   /** 체크박스나 아이콘처럼 제목 왼쪽에 놓는 요소 */
   leading: ReactNode
   title: string
-  meta?: string
+  meta?: ReactNode
   trailing?: ReactNode
   done?: boolean
   href?: string
@@ -55,7 +55,8 @@ export function ItemCard({
     >
       <CardContent className="flex flex-1 items-center gap-3">
         {leading}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {/* meta가 없어도 카드 높이는 같다. */}
+        <div className="flex min-h-9.5 min-w-0 flex-1 flex-col justify-center gap-0.5">
           <span
             title={title}
             className={cn(

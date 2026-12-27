@@ -3,7 +3,6 @@
 import { PolarAngleAxis, RadialBar, RadialBarChart } from "recharts"
 
 import type { ProjectProgressSummary } from "@/types/project"
-import { Badge } from "@/components/reui/badge"
 import { ItemCard } from "@/components/item-card"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 
@@ -67,11 +66,6 @@ export function ProjectProgressCard({ project }: ProjectProgressCardProps) {
             </RadialBarChart>
           </ChartContainer>
         </div>
-      }
-      trailing={
-        <Badge variant="outline" className="tabular-nums">
-          {project.progress}%
-        </Badge>
       }
     />
   )

@@ -1,15 +1,8 @@
 "use client"
 
-import { useRouter } from "next/navigation"
-import { toast } from "sonner"
-
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
-import {
-  TaskDetailDialog,
-  type TaskDetailSavePayload,
-} from "@/components/task-detail-dialog"
-import { createTaskWithSubtasks } from "@/lib/calendar-tasks"
-import { createClient } from "@/lib/supabase/client"
+import { TaskDetailDialog } from "@/components/task-detail-dialog"
+import { useTaskActions } from "@/hooks/use-task-actions"
 import type { CalendarTaskData } from "@/types/calendar"
 import type { ProjectItem } from "@/types/project"
 
@@ -26,28 +19,7 @@ export function NewTaskDialog({
   projects,
   onClose,
 }: NewTaskDialogProps) {
-  const router = useRouter()
-
-  const handleSave = async (payload: TaskDetailSavePayload) => {
-    const hasContent =
-      payload.title.trim() !== "" ||
-      payload.description.trim() !== "" ||
-      payload.subtasks.length > 0
-    if (!hasContent) return
-
-    try {
-      await createTaskWithSubtasks(createClient(), {
-        ...payload,
-        id: crypto.randomUUID(),
-      })
-      toast.success("새 작업을 추가했습니다", {
-        description: payload.title.trim() || "제목 없는 할 일",
-      })
-      router.refresh()
-    } catch {
-      toast.error("새 작업 저장에 실패했습니다")
-    }
-  }
+  const { createFromDialog } = useTaskActions()
 
   return (
     <TaskDetailDialog
@@ -57,7 +29,7 @@ export function NewTaskDialog({
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      onSave={handleSave}
+      onSave={createFromDialog}
     />
   )
 }

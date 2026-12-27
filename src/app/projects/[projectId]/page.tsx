@@ -1,14 +1,13 @@
 import { Suspense } from "react"
-import Link from "next/link"
 import { notFound } from "next/navigation"
 import { CalendarCheck2Icon } from "lucide-react"
 
 import { ProjectTaskList } from "@/components/projects/project-task-list"
 import { Badge } from "@/components/reui/badge"
-import { Button } from "@/components/ui/button"
+import { HideDoneToggle } from "@/components/tasks/hide-done-toggle"
+import { QuickAddInput } from "@/components/tasks/quick-add-input"
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -21,7 +20,10 @@ import {
   fetchProjects,
   fetchProjectTasks,
 } from "@/lib/projects"
+import { countTaskLeaves } from "@/lib/subtasks"
 import { createClient } from "@/lib/supabase/server"
+
+const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 
 function ProjectDetailSkeleton() {
   return (
@@ -44,6 +46,10 @@ async function ProjectDetailSection({
   params: Promise<{ projectId: string }>
 }) {
   const { projectId } = await params
+  // uuid 모양이 아닌 주소는 조회하면 DB 오류가 나므로 먼저 거른다.
+  if (!UUID_PATTERN.test(projectId)) {
+    notFound()
+  }
   const supabase = await createClient()
   const [project, projects, tasks] = await Promise.all([
     fetchProjectById(supabase, projectId),
@@ -55,9 +61,11 @@ async function ProjectDetailSection({
     notFound()
   }
 
-  const completedCount = tasks.filter((task) => task.status === "done").length
-  const progress =
-    tasks.length === 0 ? 0 : Math.round((completedCount / tasks.length) * 100)
+  // 홈의 프로젝트 카드와 같이 최하위 항목을 센다(D11).
+  const leaves = tasks.map(countTaskLeaves)
+  const total = leaves.reduce((sum, counts) => sum + counts.total, 0)
+  const completed = leaves.reduce((sum, counts) => sum + counts.completed, 0)
+  const progress = total === 0 ? 0 : Math.round((completed / total) * 100)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-hidden bg-background px-14 pt-12 pb-8">
@@ -66,9 +74,18 @@ async function ProjectDetailSection({
           {project.name}
         </h1>
         <Badge variant="outline" className="tabular-nums">
-          완료 {completedCount} / {tasks.length} · {progress}%
+          완료 {completed} / {total} · {progress}%
         </Badge>
+        <HideDoneToggle tasks={tasks} className="ml-auto" />
       </div>
+
+      <QuickAddInput
+        key={project.id}
+        projectId={project.id}
+        compact
+        placeholder="이 프로젝트에 할 일 추가"
+        className="shrink-0"
+      />
 
       {tasks.length === 0 ? (
         <div className="flex min-h-0 flex-1 items-center justify-center">
@@ -79,24 +96,15 @@ async function ProjectDetailSection({
               </EmptyMedia>
               <EmptyTitle>연결된 할 일이 없습니다</EmptyTitle>
               <EmptyDescription>
-                캘린더에서 할 일을 만들거나 열어 이 프로젝트에 연결해 보세요.
+                위 입력칸에 할 일을 적고 Enter를 누르면 추가됩니다.
               </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent>
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<Link href="/calendar" />}
-              >
-                캘린더로 이동
-              </Button>
-            </EmptyContent>
           </Empty>
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1 overflow-hidden">
           <ProjectTaskList
-            project={project}
+            key={project.id}
             projects={projects}
             tasks={tasks}
           />

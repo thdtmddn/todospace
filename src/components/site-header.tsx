@@ -42,13 +42,11 @@ export function SiteHeader({ books = [], projects = [] }: SiteHeaderProps) {
 
   const currentTitle =
     PAGE_TITLES[pathname] ??
-    (pathname.startsWith("/calendar")
-      ? "캘린더"
-      : pathname.startsWith("/books")
-        ? "Books"
-        : pathname.startsWith("/projects")
-          ? "Projects"
-          : "홈")
+    (pathname.startsWith("/books/")
+      ? "Books"
+      : pathname.startsWith("/projects")
+        ? "Projects"
+        : "찾을 수 없는 페이지")
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">

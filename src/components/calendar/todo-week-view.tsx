@@ -1,9 +1,14 @@
 "use client"
 
 import { useMemo, useState, useSyncExternalStore } from "react"
-import { addDays, format, startOfDay } from "date-fns"
+import { addDays, format } from "date-fns"
 import { cn } from "cn"
 
+import {
+  getTaskDates,
+  getTaskEventsForDay,
+  hasOverdueTask,
+} from "@/components/calendar/calendar-day"
 import { useTodoCalendarActions } from "@/components/calendar/todo-calendar-context"
 import {
   useEventCalendarSelector,
@@ -21,7 +26,10 @@ import type {
   EventCalendarDateRange,
 } from "@/components/reui/event-calendar/event-calendar-types"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
+import { TaskContextMenu } from "@/components/tasks/task-context-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { useHideDone } from "@/hooks/use-hide-done"
+import { useToday } from "@/hooks/use-today"
 import { countSubtasks } from "@/lib/subtasks"
 import type {
   CalendarTaskData,
@@ -37,6 +45,8 @@ function WeekSubtaskTree({
   day,
   items,
   depth = 1,
+  hideDone,
+  onDeleteSubtask,
   onSelectDay,
   onOpenTaskDetail,
   onSubtaskStatusChange,
@@ -45,6 +55,8 @@ function WeekSubtaskTree({
   day: Date
   items: SubtaskItem[]
   depth?: number
+  hideDone: boolean
+  onDeleteSubtask: (taskId: string, subtask: SubtaskItem) => void
   onSelectDay: (
     day: Date,
     event: React.MouseEvent<HTMLDivElement>
@@ -57,7 +69,10 @@ function WeekSubtaskTree({
     nextStatus: TaskStatus
   ) => void
 }) {
-  if (items.length === 0) return null
+  const visible = hideDone
+    ? items.filter((item) => item.status !== "done")
+    : items
+  if (visible.length === 0) return null
 
   return (
     <div
@@ -68,59 +83,67 @@ function WeekSubtaskTree({
           : "ml-2 border-l border-border/50 pl-2"
       )}
     >
-      {items.map((item) => {
+      {visible.map((item) => {
         const isDone = item.status === "done"
         return (
           <div key={item.id} className="flex min-w-0 flex-col gap-1">
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={(event) => {
-                event.stopPropagation()
-                onSelectDay(day, event)
-                onOpenTaskDetail(taskId)
-              }}
-              onKeyDown={(event) => {
-                if (
-                  event.target === event.currentTarget &&
-                  (event.key === "Enter" || event.key === " ")
-                ) {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  onOpenTaskDetail(taskId)
-                }
-              }}
-              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70"
+            <TaskContextMenu
+              kind="subtask"
+              onOpen={() => onOpenTaskDetail(taskId)}
+              onDelete={() => onDeleteSubtask(taskId, item)}
             >
-              <TaskStatusCheckbox
-                status={item.status}
-                taskTitle={item.title}
-                compact
-                onStatusChange={(nextStatus) =>
-                  onSubtaskStatusChange(
-                    taskId,
-                    item.id,
-                    item.title,
-                    nextStatus
-                  )
-                }
-              />
-              <span
-                title={item.title}
-                className={cn(
-                  "min-w-0 flex-1 truncate text-[11px] leading-snug font-medium text-foreground/90",
-                  isDone && "text-muted-foreground line-through"
-                )}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onSelectDay(day, event)
+                  onOpenTaskDetail(taskId)
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    event.target === event.currentTarget &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    onOpenTaskDetail(taskId)
+                  }
+                }}
+                className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70"
               >
-                {item.title}
-              </span>
-            </div>
+                <TaskStatusCheckbox
+                  status={item.status}
+                  taskTitle={item.title}
+                  compact
+                  onStatusChange={(nextStatus) =>
+                    onSubtaskStatusChange(
+                      taskId,
+                      item.id,
+                      item.title,
+                      nextStatus
+                    )
+                  }
+                />
+                <span
+                  title={item.title}
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-[11px] leading-snug font-medium text-foreground/90",
+                    isDone && "text-muted-foreground line-through"
+                  )}
+                >
+                  {item.title}
+                </span>
+              </div>
+            </TaskContextMenu>
             {item.children.length > 0 ? (
               <WeekSubtaskTree
                 taskId={taskId}
                 day={day}
                 items={item.children}
                 depth={depth + 1}
+                hideDone={hideDone}
+                onDeleteSubtask={onDeleteSubtask}
                 onSelectDay={onSelectDay}
                 onOpenTaskDetail={onOpenTaskDetail}
                 onSubtaskStatusChange={onSubtaskStatusChange}
@@ -133,15 +156,6 @@ function WeekSubtaskTree({
   )
 }
 
-function getEventsForDay(
-  events: CalendarEvent<CalendarTaskData>[],
-  day: Date
-): CalendarEvent<CalendarTaskData>[] {
-  const dayStart = startOfDay(day)
-  const dayEnd = addDays(dayStart, 1)
-  return events.filter((event) => event.start < dayEnd && event.end > dayStart)
-}
-
 export function TodoWeekView() {
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
@@ -150,7 +164,13 @@ export function TodoWeekView() {
     onSubtaskStatusChange,
     onOpenTaskDetail,
     onMoveTask,
+    onRescheduleTask,
+    onDeleteTask,
+    onDeleteSubtask,
+    onNewTask,
   } = useTodoCalendarActions()
+  const [hideDone] = useHideDone()
+  const today = useToday()
 
   const visibleRange = useEventCalendarSelector<unknown, EventCalendarDateRange>(
     (state) => state.visibleRange,
@@ -185,6 +205,16 @@ export function TodoWeekView() {
     return result
   }, [visibleRange, settings.timeZone])
 
+  const handleDoubleClick = (day: Date, event: React.MouseEvent) => {
+    const target = event.target as HTMLElement
+    if (
+      event.currentTarget.contains(target) &&
+      !target.closest("button, [role=button]")
+    ) {
+      onNewTask(day)
+    }
+  }
+
   return (
     <div
       role="grid"
@@ -199,6 +229,11 @@ export function TodoWeekView() {
         {days.map((day, index) => {
           const zoned = toZoned(day, settings.timeZone)
           const isToday = getDayKey(day, settings.timeZone) === todayKey
+          const isOverdueDay = hasOverdueTask(
+            day,
+            getTaskEventsForDay(events, day),
+            today
+          )
 
           return (
             <div
@@ -210,8 +245,9 @@ export function TodoWeekView() {
                   event
                 )
               }}
+              onDoubleClick={(event) => handleDoubleClick(day, event)}
               className={cn(
-                "flex cursor-pointer items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-muted-foreground",
+                "flex cursor-pointer items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-muted-foreground select-none",
                 index < days.length - 1 && "border-e border-border/60"
               )}
             >
@@ -221,7 +257,9 @@ export function TodoWeekView() {
                   "flex size-5 items-center justify-center rounded-full tabular-nums",
                   isToday
                     ? "bg-primary text-primary-foreground font-light"
-                    : "text-foreground"
+                    : isOverdueDay
+                      ? "font-medium text-destructive"
+                      : "text-foreground"
                 )}
               >
                 {format(zoned, "d", { locale: settings.locale })}
@@ -238,7 +276,10 @@ export function TodoWeekView() {
         {days.map((day, index) => {
           const dayKey = getDayKey(day, settings.timeZone)
           const isToday = dayKey === todayKey
-          const dayTasks = getEventsForDay(events, day)
+          const allDayTasks = getTaskEventsForDay(events, day)
+          const dayTasks = hideDone
+            ? allDayTasks.filter((task) => task.data?.status !== "done")
+            : allDayTasks
 
           return (
             <div
@@ -247,11 +288,14 @@ export function TodoWeekView() {
               data-slot="todo-week-day-column"
               data-today={isToday || undefined}
               onClick={(event) => {
+                // 우클릭 메뉴처럼 portal에서 올라온 클릭은 무시한다.
+                if (!event.currentTarget.contains(event.target as Node)) return
                 settings.onSlotClick?.(
                   { date: day, allDay: true, view: "week" },
                   event
                 )
               }}
+              onDoubleClick={(event) => handleDoubleClick(day, event)}
               onDragOver={(event) => {
                 event.preventDefault()
                 event.dataTransfer.dropEffect = "move"
@@ -280,7 +324,7 @@ export function TodoWeekView() {
                 }
               }}
               className={cn(
-                "flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden transition-colors",
+                "flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden transition-colors select-none",
                 index < days.length - 1 && "border-e border-border/60",
                 isToday && "bg-primary/4",
                 viewConfig.dayClassName?.(day),
@@ -298,70 +342,84 @@ export function TodoWeekView() {
 
                     return (
                       <div key={task.id} className="flex min-w-0 flex-col gap-1">
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          draggable
-                          onDragStart={(event) => {
-                            event.dataTransfer.setData("text/plain", task.id)
-                            event.dataTransfer.effectAllowed = "move"
-                            setDraggingTaskId(task.id)
-                          }}
-                          onDragEnd={() => {
-                            setDraggingTaskId(null)
-                            setDragOverDayKey(null)
-                          }}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            settings.onSlotClick?.(
-                              { date: day, allDay: true, view: "week" },
-                              event
-                            )
-                            onOpenTaskDetail(task.id)
-                          }}
-                          onKeyDown={(event) => {
-                            if (
-                              event.target === event.currentTarget &&
-                              (event.key === "Enter" || event.key === " ")
-                            ) {
-                              event.preventDefault()
-                              event.stopPropagation()
-                              onOpenTaskDetail(task.id)
-                            }
-                          }}
-                          className={cn(
-                            "flex min-w-0 cursor-grab items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1.5 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
-                            draggingTaskId === task.id && "opacity-45"
-                          )}
+                        <TaskContextMenu
+                          scheduledDate={getTaskDates(task).scheduledDate}
+                          onOpen={() => onOpenTaskDetail(task.id)}
+                          onMove={(date) => onRescheduleTask(task.id, date)}
+                          onDelete={() => onDeleteTask(task.id)}
                         >
-                          <TaskStatusCheckbox
-                            status={status}
-                            taskTitle={task.title}
-                            compact
-                            onStatusChange={(nextStatus) =>
-                              onStatusChange(task.id, task.title, nextStatus)
-                            }
-                          />
-                          <span
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            draggable
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData("text/plain", task.id)
+                              event.dataTransfer.effectAllowed = "move"
+                              setDraggingTaskId(task.id)
+                            }}
+                            onDragEnd={() => {
+                              setDraggingTaskId(null)
+                              setDragOverDayKey(null)
+                            }}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              settings.onSlotClick?.(
+                                { date: day, allDay: true, view: "week" },
+                                event
+                              )
+                              onOpenTaskDetail(task.id)
+                            }}
+                            onKeyDown={(event) => {
+                              if (
+                                event.target === event.currentTarget &&
+                                (event.key === "Enter" || event.key === " ")
+                              ) {
+                                event.preventDefault()
+                                event.stopPropagation()
+                                onOpenTaskDetail(task.id)
+                              }
+                            }}
                             className={cn(
-                              "min-w-0 flex-1 truncate text-xs font-medium",
-                              isDone && "text-muted-foreground line-through"
+                              "flex min-w-0 cursor-grab items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1.5 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
+                              draggingTaskId === task.id && "opacity-45"
                             )}
                           >
-                            {task.title}
-                          </span>
-                          {subtaskCounts.total > 0 ? (
-                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                              {subtaskCounts.completed}/{subtaskCounts.total}
+                            <TaskStatusCheckbox
+                              status={status}
+                              taskTitle={task.title}
+                              compact
+                              onStatusChange={(nextStatus) =>
+                                onStatusChange(task.id, task.title, nextStatus)
+                              }
+                            />
+                            <span
+                              className={cn(
+                                "min-w-0 flex-1 truncate text-xs font-medium",
+                                isDone && "text-muted-foreground line-through"
+                              )}
+                            >
+                              {task.title}
                             </span>
-                          ) : null}
-                        </div>
+                            {task.data?.unscheduled ? (
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                마감
+                              </span>
+                            ) : null}
+                            {subtaskCounts.total > 0 ? (
+                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                {subtaskCounts.completed}/{subtaskCounts.total}
+                              </span>
+                            ) : null}
+                          </div>
+                        </TaskContextMenu>
 
                         {subtasks.length > 0 ? (
                           <WeekSubtaskTree
                             taskId={task.id}
                             day={day}
                             items={subtasks}
+                            hideDone={hideDone}
+                            onDeleteSubtask={onDeleteSubtask}
                             onSelectDay={(selectedDay, event) => {
                               settings.onSlotClick?.(
                                 {
