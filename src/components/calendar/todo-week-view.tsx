@@ -111,7 +111,8 @@ function WeekSubtaskTree({
                     onOpenTaskDetail(taskId)
                   }
                 }}
-                className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70"
+                // 깊은 하위 작업은 줄어들지 않고 열 밖으로 넘어가 Shift+휠로 가로 스크롤한다.
+                className="flex min-w-24 cursor-pointer items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70"
               >
                 <TaskStatusCheckbox
                   status={item.status}
