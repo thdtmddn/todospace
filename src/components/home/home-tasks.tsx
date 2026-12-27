@@ -50,7 +50,12 @@ function TaskGroups() {
   const groups = splitHomeTasks(tasks, parseDateKey(today))
   const toggle = (
     <HideDoneToggle
-      tasks={[...groups.overdue, ...groups.today, ...groups.undated]}
+      tasks={[
+        ...groups.overdue,
+        ...groups.today,
+        ...groups.upcoming,
+        ...groups.undated,
+      ]}
     />
   )
   const hasOverdue = groups.overdue.length > 0
@@ -82,6 +87,16 @@ function TaskGroups() {
         ) : (
           <p className="px-1 text-sm text-muted-foreground">
             오늘 할 일이 없습니다
+          </p>
+        )}
+      </TaskGroup>
+
+      <TaskGroup title="다음 할 일" count={groups.upcoming.length}>
+        {groups.upcoming.length > 0 ? (
+          <TaskList tasks={groups.upcoming} showProject showDate keepOrder />
+        ) : (
+          <p className="px-1 text-sm text-muted-foreground">
+            앞으로 7일 안에 할 일이 없습니다
           </p>
         )}
       </TaskGroup>

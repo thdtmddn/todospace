@@ -221,6 +221,8 @@ interface TaskListProps {
   showDate?: boolean
   /** 마감일이 며칠 지났는지 표시 */
   showLateDue?: boolean
+  /** 우선순위로 다시 정렬하지 않고 받은 순서대로 보인다. */
+  keepOrder?: boolean
   className?: string
 }
 
@@ -230,12 +232,13 @@ export function TaskList({
   showProject = false,
   showDate = false,
   showLateDue = false,
+  keepOrder = false,
   className,
 }: TaskListProps) {
   const context = useTaskList()
   const [hideDone] = useHideDone()
   const all = tasks ?? context.tasks
-  const visible = sortTasks(all).filter(
+  const visible = (keepOrder ? all : sortTasks(all)).filter(
     (task) => !hideDone || task.status !== "done"
   )
   const hiddenCount = all.length - visible.length
