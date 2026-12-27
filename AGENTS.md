@@ -68,7 +68,7 @@ npm run build    # Run production build and TypeScript type check
 
 > **Windows PowerShell Note**: If PowerShell execution policy blocks `npm` scripts, use `npm.cmd` or `npx.cmd`.
 
-Always verify that `npm run lint` and `npm run build` pass before finishing a task.
+Always verify that `npm run lint` and `npm run build` pass before finishing a task. Skip both when the task changes only Markdown (`*.md`) files.
 
 ## 5. Git Conventions
 
