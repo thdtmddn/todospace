@@ -462,8 +462,9 @@ function TaskDetailForm({
         </div>
       </div>
 
-      <div className="flex h-[620px] min-h-0 flex-wrap overflow-y-auto [scrollbar-width:none]">
-        <div className="flex min-w-0 flex-[999_1_400px] flex-col gap-6 px-7 py-6">
+      {/* 두 칸은 따로 스크롤한다. 좁아서 위아래로 쌓이면 함께 스크롤한다. */}
+      <div className="flex h-[620px] min-h-0 flex-col overflow-y-auto [scrollbar-width:none] md:flex-row md:overflow-hidden">
+        <div className="flex min-w-0 shrink-0 flex-col gap-6 px-7 py-6 [scrollbar-width:none] md:flex-[999_1_400px] md:overflow-y-auto">
           <label className="flex flex-col gap-2">
             <span className="text-[13px] font-medium text-muted-foreground">
               메모
@@ -532,7 +533,7 @@ function TaskDetailForm({
           </section>
         </div>
 
-        <div className="min-w-0 flex-[1_1_312px] bg-background/60 px-4 pt-3 pb-4">
+        <div className="min-w-0 shrink-0 grow bg-background/60 px-4 pt-3 pb-4 [scrollbar-width:none] md:flex-[1_1_312px] md:overflow-y-auto">
           <PropertySection
             label="프로젝트"
             icon={
