@@ -4,7 +4,7 @@ import {
   Suspense,
   useCallback,
 } from "react"
-import { format, isSameDay, startOfDay } from "date-fns"
+import { format } from "date-fns"
 import { ko } from "date-fns/locale"
 import { cn } from "cn"
 
@@ -19,6 +19,7 @@ import { CalendarViewToggle } from "@/components/calendar/calendar-view-toggle"
 import { TodoCalendarActionsProvider } from "@/components/calendar/todo-calendar-context"
 import { TodoMonthView } from "@/components/calendar/todo-month-view"
 import { TodoWeekView } from "@/components/calendar/todo-week-view"
+import { useDaySelection } from "@/components/calendar/use-day-selection"
 import { Badge } from "@/components/reui/badge"
 import {
   EventCalendar,
@@ -34,8 +35,6 @@ import {
 } from "@/components/reui/event-calendar/event-calendar-nav"
 import type {
   CalendarEvent,
-  EventCalendarOccurrence,
-  EventCalendarSlotInfo,
 } from "@/components/reui/event-calendar/event-calendar-types"
 import { TaskDetailDialog } from "@/components/task-detail-dialog"
 import { TaskStatusCheckbox } from "@/components/task-status-checkbox"
@@ -120,28 +119,11 @@ function TodoCalendarInner({
     onDeleteTask: handleDeleteTask,
   } = calendarActions
 
-  const handleSlotClick = useCallback(
-    (slot: EventCalendarSlotInfo) => {
-      setSelectedDate(startOfDay(slot.date))
-    },
-    [setSelectedDate]
-  )
-
-  const handleEventClick = useCallback(
-    (occurrence: EventCalendarOccurrence<CalendarTaskData>) => {
-      setSelectedDate(startOfDay(occurrence.start))
-      openTask(occurrence.event.id)
-    },
-    [openTask, setSelectedDate]
-  )
-
-  const getDayClassName = useCallback(
-    (day: Date) =>
-      isSameDay(day, selectedDate)
-        ? "bg-accent/45 ring-1 ring-inset ring-ring/40"
-        : undefined,
-    [selectedDate]
-  )
+  const { onSlotClick, onEventClick, dayClassName } = useDaySelection({
+    selectedDate,
+    setSelectedDate,
+    openTask,
+  })
 
   const renderTaskCard = useCallback(
     ({ occurrence }: EventCalendarRenderEventProps<CalendarTaskData>) => {
@@ -254,9 +236,9 @@ function TodoCalendarInner({
               renderEventTooltip={renderTaskTooltip}
               eventTooltip={{ side: "top" }}
               classNames={CALENDAR_CLASS_NAMES}
-              dayClassName={getDayClassName}
-              onSlotClick={handleSlotClick}
-              onEventClick={handleEventClick}
+              dayClassName={dayClassName}
+              onSlotClick={onSlotClick}
+              onEventClick={onEventClick}
               interactions={{ drag: true, resize: false, selectSlot: false }}
               style={CALENDAR_STYLE}
               className="min-h-0 flex-1 w-full"

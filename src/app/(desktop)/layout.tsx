@@ -2,6 +2,7 @@ import { Suspense } from "react"
 
 import { APP_METADATA, AppDocument } from "@/app/app-document"
 import { AppSidebarServer } from "@/components/app-sidebar-server"
+import { CalendarPanelServer } from "@/components/calendar/calendar-panel-server"
 import { DesktopViewport } from "@/components/desktop-viewport"
 import { SiteHeaderServer } from "@/components/site-header-server"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -47,6 +48,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </SidebarInset>
       </SidebarProvider>
+      <Suspense fallback={null}>
+        <CalendarPanelServer />
+      </Suspense>
       <Toaster />
     </AppDocument>
   )
