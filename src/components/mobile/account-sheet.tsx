@@ -1,17 +1,15 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { useTheme } from "next-themes"
 import { cn } from "cn"
 import { toast } from "sonner"
 import {
   BellIcon,
-  CheckIcon,
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
-  PlusIcon,
   SettingsIcon,
   SunIcon,
   UserIcon,
@@ -21,7 +19,6 @@ import { BottomSheet } from "@/components/mobile/bottom-sheet"
 import { useMobileShell } from "@/components/mobile/mobile-shell"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { showDesktopView } from "@/lib/view-mode"
-import { WORKSPACES, type Workspace } from "@/lib/workspaces"
 
 const ROW_CLASS_NAME =
   "flex min-h-12 w-full items-center gap-3 px-4 text-left text-[15px] outline-none transition-colors focus-visible:bg-muted active:bg-muted motion-reduce:transition-none [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
@@ -87,7 +84,6 @@ function ThemeRow() {
 
 export function AccountSheet() {
   const { accountOpen, setAccountOpen } = useMobileShell()
-  const [workspace, setWorkspace] = useState<Workspace>(WORKSPACES[0])
 
   /** PC 메뉴처럼 고르면 닫고 알린다. */
   const notify = (title: string, description: string) => {
@@ -112,48 +108,6 @@ export function AccountSheet() {
         </div>
       </div>
 
-      <section aria-label="워크스페이스" className="border-t py-1">
-        <h3 className="px-4 py-1.5 text-xs text-muted-foreground">
-          워크스페이스
-        </h3>
-        {WORKSPACES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={item.id === workspace.id}
-            className={ROW_CLASS_NAME}
-            onClick={() => {
-              setWorkspace(item)
-              setAccountOpen(false)
-              toast.success("워크스페이스 전환", {
-                description: `${item.name} 공간으로 전환했습니다.`,
-              })
-            }}
-          >
-            <Avatar size="sm">
-              <AvatarFallback>{item.initials}</AvatarFallback>
-            </Avatar>
-            <span className="min-w-0 flex-1 truncate">{item.name}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {item.plan}
-            </span>
-            {/* 고르지 않은 줄도 같은 자리를 비워 둔다. */}
-            <CheckIcon
-              className={cn(item.id !== workspace.id && "invisible")}
-              aria-hidden="true"
-            />
-          </button>
-        ))}
-        <Row
-          onClick={() =>
-            notify("새 워크스페이스", "워크스페이스 생성 기능은 곧 연결됩니다.")
-          }
-        >
-          <PlusIcon aria-hidden="true" />
-          새 워크스페이스
-        </Row>
-      </section>
-
       <div className="border-t py-1">
         <Row
           onClick={() =>
@@ -173,7 +127,7 @@ export function AccountSheet() {
         <ThemeRow />
         <Row
           onClick={() =>
-            notify("설정", "워크스페이스 환경설정 화면을 준비 중입니다.")
+            notify("설정", "환경설정 화면을 준비 중입니다.")
           }
         >
           <SettingsIcon aria-hidden="true" />

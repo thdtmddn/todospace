@@ -379,7 +379,7 @@ function AccountMenu() {
               <DropdownMenuItem
                 onClick={() =>
                   toast("설정", {
-                    description: "워크스페이스 환경설정 화면을 준비 중입니다.",
+                    description: "환경설정 화면을 준비 중입니다.",
                   })
                 }
               >
