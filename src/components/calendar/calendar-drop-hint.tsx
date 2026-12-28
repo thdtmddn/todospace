@@ -46,8 +46,10 @@ export function CalendarDropHint({
         onDrop()
       }}
       className={cn(
-        "fixed inset-y-3 right-3 z-40 flex w-40 animate-in flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-4 text-center text-sm font-medium break-keep text-foreground shadow-lg backdrop-blur-md duration-150 ease-in fade-in-0 slide-in-from-right-4 motion-reduce:animate-none",
-        over ? "border-primary bg-accent/90" : "border-primary/50 bg-popover/80"
+        "fixed inset-y-0 right-0 z-40 flex w-[200px] animate-in flex-col items-center justify-center gap-3 border-l-2 border-dashed px-4 text-center text-sm font-medium break-keep text-foreground backdrop-blur-md duration-150 ease-in fade-in-0 slide-in-from-right-4 motion-reduce:animate-none",
+        over
+          ? "border-primary bg-[color-mix(in_oklab,var(--primary)_16%,var(--background))]/90"
+          : "border-primary/50 bg-[color-mix(in_oklab,var(--primary)_7%,var(--background))]/80"
       )}
     >
       <CalendarIcon aria-hidden="true" className="size-6" />
