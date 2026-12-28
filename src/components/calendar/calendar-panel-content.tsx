@@ -128,7 +128,6 @@ export const CalendarPanelContent = memo(function CalendarPanelContent({
       key={item.id}
       task={item}
       showDate={showDate}
-      draggable
       onOpen={openTask}
       onStatusChange={actions.onStatusChange}
       onMove={actions.onRescheduleTask}
