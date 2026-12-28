@@ -462,7 +462,7 @@ function TaskDetailForm({
         </div>
       </div>
 
-      <div className="flex h-[620px] min-h-0 flex-wrap overflow-y-auto">
+      <div className="flex h-[620px] min-h-0 flex-wrap overflow-y-auto [scrollbar-width:none]">
         <div className="flex min-w-0 flex-[999_1_400px] flex-col gap-6 px-7 py-6">
           <label className="flex flex-col gap-2">
             <span className="text-[13px] font-medium text-muted-foreground">
