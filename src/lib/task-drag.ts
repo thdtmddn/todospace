@@ -14,6 +14,8 @@ let dropTimer: ReturnType<typeof setTimeout> | undefined
 const listeners = new Set<() => void>()
 
 function emit() {
+  // 끄는 동안 토스트가 놓을 곳을 가리지 않게 한다. (globals.css)
+  document.documentElement.toggleAttribute("data-task-dragging", current !== null)
   listeners.forEach((listener) => listener())
 }
 

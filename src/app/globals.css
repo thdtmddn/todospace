@@ -230,3 +230,9 @@
     animation: search-fade-out 100ms forwards;
   }
 }
+
+/* 작업을 끄는 동안 토스트는 끌기를 받지 않는다. (lib/task-drag.ts) */
+html[data-task-dragging] [data-sonner-toaster],
+html[data-task-dragging] [data-sonner-toaster] * {
+  pointer-events: none !important;
+}
