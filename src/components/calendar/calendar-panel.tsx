@@ -1,16 +1,32 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { cn } from "cn"
 
+import { CalendarDropHint } from "@/components/calendar/calendar-drop-hint"
 import { CalendarPanelContent } from "@/components/calendar/calendar-panel-content"
 import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { useAppPathname } from "@/hooks/use-app-pathname"
+import {
+  getTaskDragServerSnapshot,
+  getTaskDragSnapshot,
+  getTaskDropPath,
+  subscribeTaskDrag,
+} from "@/lib/task-drag"
 import type { TaskRecord } from "@/types/calendar"
 import type { ProjectItem } from "@/types/project"
 
 const EDGE_WIDTH = 4
 const EDGE_DELAY = 200
+/** 끌어서 연 패널이 놓은 뒤와 취소한 뒤에 닫히기까지 */
+const DROPPED_CLOSE_DELAY = 1200
+const CANCELED_CLOSE_DELAY = 150
 
 /** 이것들이 떠 있는 동안에는 가장자리에 머물러도 열지 않는다. */
 const POPUP_SELECTOR = [
@@ -72,6 +88,57 @@ function useRightEdgeHover(enabled: boolean, onHover: () => void) {
   }, [enabled, onHover])
 }
 
+/**
+ * 끌어서 연 패널은 패널에 놓거나 끌기를 그만두면 스스로 닫힌다.
+ * 패널을 누르면 직접 연 것으로 보고, 다음 끌기부터는 패널에 놓았을 때만 닫는다.
+ */
+function useDragAutoClose(
+  open: boolean,
+  panelRef: React.RefObject<HTMLDivElement | null>,
+  close: () => void
+) {
+  const dragRef = useRef<"opening" | "later" | null>(null)
+  const timerRef = useRef<number | undefined>(undefined)
+
+  useEffect(
+    () =>
+      subscribeTaskDrag(() => {
+        window.clearTimeout(timerRef.current)
+        if (getTaskDragSnapshot()) {
+          if (dragRef.current) dragRef.current = "later"
+          return
+        }
+        const panel = panelRef.current
+        const dropped = panel !== null && getTaskDropPath().includes(panel)
+        if (!dragRef.current || (!dropped && dragRef.current === "later")) return
+        timerRef.current = window.setTimeout(
+          close,
+          dropped ? DROPPED_CLOSE_DELAY : CANCELED_CLOSE_DELAY
+        )
+      }),
+    [close, panelRef]
+  )
+
+  // 다른 방법으로 닫혔거나 사라지면 예약한 닫기를 버린다.
+  useEffect(() => {
+    if (!open) return
+    return () => {
+      window.clearTimeout(timerRef.current)
+      dragRef.current = null
+    }
+  }, [open])
+
+  return {
+    openedByDrag: useCallback(() => {
+      dragRef.current = "opening"
+    }, []),
+    keepOpen: useCallback(() => {
+      window.clearTimeout(timerRef.current)
+      dragRef.current = null
+    }, []),
+  }
+}
+
 type OpenedBy = "hover" | "pointer" | "keyboard"
 
 /** PC 화면 오른쪽에서 밀려 나오는 캘린더 */
@@ -97,6 +164,15 @@ export function CalendarPanel({
   }, [])
   useRightEdgeHover(!onCalendar && !open, openByHover)
 
+  const dragging =
+    useSyncExternalStore(
+      subscribeTaskDrag,
+      getTaskDragSnapshot,
+      getTaskDragServerSnapshot
+    ) !== null
+  const close = useCallback(() => setOpen(false), [])
+  const { openedByDrag, keepOpen } = useDragAutoClose(open, panelRef, close)
+
   if (onCalendar) return null
 
   return (
@@ -112,11 +188,22 @@ export function CalendarPanel({
         }}
         className={cn(
           "group fixed top-1/2 right-0 z-40 flex h-16 w-2.5 -translate-y-1/2 cursor-pointer items-center justify-end rounded-l-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          open && "invisible"
+          (open || dragging) && "invisible"
         )}
       >
         <span className="h-12 w-1 rounded-l-full bg-muted-foreground/30 transition-colors group-hover:bg-muted-foreground/60 group-focus-visible:bg-muted-foreground/60" />
       </button>
+
+      {dragging && !open ? (
+        <CalendarDropHint
+          onHover={() => {
+            openedByDrag()
+            openByHover()
+          }}
+          // 열리기 전에 놓으면 작업은 옮기지 않고, 직접 연 것처럼 열어 둔다.
+          onDrop={openByHover}
+        />
+      ) : null}
 
       <Sheet
         open={open}
@@ -132,6 +219,7 @@ export function CalendarPanel({
         <SheetContent
           ref={panelRef}
           side="right"
+          onPointerDownCapture={keepOpen}
           showOverlay={false}
           showCloseButton={false}
           // 입력 중인 칸의 포커스를 빼앗지 않는다. 키보드로 열었을 때만 옮긴다.

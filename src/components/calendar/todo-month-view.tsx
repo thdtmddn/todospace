@@ -48,6 +48,7 @@ import { useHideDone } from "@/hooks/use-hide-done"
 import { useToday } from "@/hooks/use-today"
 import { PRIORITY_CHIP_CLASS_NAME } from "@/lib/priority-tint"
 import { countSubtasks } from "@/lib/subtasks"
+import { startTaskDrag } from "@/lib/task-drag"
 import type { CalendarTaskData } from "@/types/calendar"
 
 /** 1.5x taller than the previous ~84px single-month row height */
@@ -458,6 +459,10 @@ export function TodoMonthView() {
                               event.dataTransfer.setData("text/plain", task.id)
                               event.dataTransfer.effectAllowed = "move"
                               setDraggingTaskId(task.id)
+                              startTaskDrag({
+                                id: task.id,
+                                scheduledDate: getTaskDates(task).scheduledDate,
+                              })
                             }}
                             onDragEnd={() => {
                               setDraggingTaskId(null)

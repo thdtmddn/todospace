@@ -5,6 +5,7 @@ import { cn } from "cn"
 
 import { TaskCard } from "@/components/task-card"
 import { TaskDetailDialog } from "@/components/task-detail-dialog"
+import { DraggableTask } from "@/components/tasks/draggable-task"
 import { TaskContextMenu } from "@/components/tasks/task-context-menu"
 import { useHideDone } from "@/hooks/use-hide-done"
 import {
@@ -135,20 +136,22 @@ export function TaskList({
               onMove={(date) => context.moveTask(task, date)}
               onDelete={() => context.removeTask(task)}
             >
-              <TaskCard
-                title={task.title}
-                status={task.status}
-                projectName={showProject ? task.projectName : undefined}
-                scheduledDate={showDate ? task.scheduledDate : undefined}
-                dueDate={task.dueDate}
-                showLateDue={showLateDue}
-                priority={task.priority}
-                subtasks={task.subtasks}
-                onStatusChange={(status) =>
-                  context.changeStatus(task, task.id, status)
-                }
-                onClick={() => context.openTask(task.id)}
-              />
+              <DraggableTask task={task}>
+                <TaskCard
+                  title={task.title}
+                  status={task.status}
+                  projectName={showProject ? task.projectName : undefined}
+                  scheduledDate={showDate ? task.scheduledDate : undefined}
+                  dueDate={task.dueDate}
+                  showLateDue={showLateDue}
+                  priority={task.priority}
+                  subtasks={task.subtasks}
+                  onStatusChange={(status) =>
+                    context.changeStatus(task, task.id, status)
+                  }
+                  onClick={() => context.openTask(task.id)}
+                />
+              </DraggableTask>
             </TaskContextMenu>
             <SubtaskList
               task={task}
