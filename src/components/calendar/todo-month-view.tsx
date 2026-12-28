@@ -27,7 +27,10 @@ import {
   getTaskEventsForDay,
   hasOverdueTask,
 } from "@/components/calendar/calendar-day"
-import { useTodoCalendarActions } from "@/components/calendar/todo-calendar-context"
+import {
+  useTodoCalendarActions,
+  useTodoCalendarSimple,
+} from "@/components/calendar/todo-calendar-context"
 import {
   useEventCalendar,
   useEventCalendarSelector,
@@ -81,6 +84,7 @@ export function TodoMonthView() {
     onDeleteTask,
     onNewTask,
   } = useTodoCalendarActions()
+  const simple = useTodoCalendarSimple()
   const [hideDone] = useHideDone()
   const today = useToday()
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null)
@@ -328,7 +332,7 @@ export function TodoMonthView() {
                 const isFirstOfMonth = getDate(zoned) === 1
                 const isAlternateMonth = getMonth(zoned) % 2 === 1
                 const allDayTasks = getTaskEventsForDay(events, day)
-                const visibleTasks = hideDone
+                const visibleTasks = hideDone || simple
                   ? allDayTasks.filter((task) => task.data?.status !== "done")
                   : allDayTasks
                 const dayTasks = visibleTasks.slice(0, MAX_CELL_TASKS)
@@ -356,6 +360,7 @@ export function TodoMonthView() {
                     onDoubleClick={(event) => {
                       const target = event.target as HTMLElement
                       if (
+                        !simple &&
                         event.currentTarget.contains(target) &&
                         !target.closest("button, [role=button]")
                       ) {
@@ -444,55 +449,49 @@ export function TodoMonthView() {
                           task.data?.subtasks ?? []
                         )
 
-                        return (
-                          <TaskContextMenu
-                            key={task.id}
-                            scheduledDate={getTaskDates(task).scheduledDate}
-                            onOpen={() => onOpenTaskDetail(task.id)}
-                            onMove={(date) => onRescheduleTask(task.id, date)}
-                            onDelete={() => onDeleteTask(task.id)}
-                          >
-                            <div
-                              role="button"
-                              tabIndex={0}
-                              draggable
-                              onDragStart={(event) => {
-                                event.dataTransfer.setData("text/plain", task.id)
-                                event.dataTransfer.effectAllowed = "move"
-                                setDraggingTaskId(task.id)
-                              }}
-                              onDragEnd={() => {
-                                setDraggingTaskId(null)
-                                setDragOverDayKey(null)
-                              }}
-                              onClick={(event) => {
+                        const chip = (
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            draggable
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData("text/plain", task.id)
+                              event.dataTransfer.effectAllowed = "move"
+                              setDraggingTaskId(task.id)
+                            }}
+                            onDragEnd={() => {
+                              setDraggingTaskId(null)
+                              setDragOverDayKey(null)
+                            }}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              settings.onSlotClick?.(
+                                { date: day, allDay: true, view: "month" },
+                                event
+                              )
+                              onOpenTaskDetail(task.id)
+                            }}
+                            onKeyDown={(event) => {
+                              if (
+                                event.target === event.currentTarget &&
+                                (event.key === "Enter" || event.key === " ")
+                              ) {
+                                event.preventDefault()
                                 event.stopPropagation()
-                                settings.onSlotClick?.(
-                                  { date: day, allDay: true, view: "month" },
-                                  event
-                                )
                                 onOpenTaskDetail(task.id)
-                              }}
-                              onKeyDown={(event) => {
-                                if (
-                                  event.target === event.currentTarget &&
-                                  (event.key === "Enter" || event.key === " ")
-                                ) {
-                                  event.preventDefault()
-                                  event.stopPropagation()
-                                  onOpenTaskDetail(task.id)
-                                }
-                              }}
-                              className={cn(
-                                "flex min-w-0 cursor-grab items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
-                                PRIORITY_CHIP_CLASS_NAME[
-                                  task.data?.status === "done"
-                                    ? "none"
-                                    : (task.data?.priority ?? "none")
-                                ],
-                                draggingTaskId === task.id && "opacity-45"
-                              )}
-                            >
+                              }
+                            }}
+                            className={cn(
+                              "flex min-w-0 cursor-grab items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-1 text-card-foreground inset-ring inset-ring-border outline-none transition-colors hover:bg-accent/70 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-background/70 dark:hover:bg-accent/70",
+                              PRIORITY_CHIP_CLASS_NAME[
+                                task.data?.status === "done"
+                                  ? "none"
+                                  : (task.data?.priority ?? "none")
+                              ],
+                              draggingTaskId === task.id && "opacity-45"
+                            )}
+                          >
+                            {simple ? null : (
                               <TaskStatusCheckbox
                                 status={status}
                                 taskTitle={task.title}
@@ -501,25 +500,40 @@ export function TodoMonthView() {
                                   onStatusChange(task.id, task.title, nextStatus)
                                 }
                               />
-                              <span
-                                className={cn(
-                                  "min-w-0 flex-1 truncate text-xs font-medium",
-                                  isDone && "text-muted-foreground line-through"
-                                )}
-                              >
-                                {task.title}
+                            )}
+                            <span
+                              className={cn(
+                                "min-w-0 flex-1 truncate text-xs font-medium",
+                                isDone && "text-muted-foreground line-through"
+                              )}
+                            >
+                              {task.title}
+                            </span>
+                            {task.data?.unscheduled ? (
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                마감
                               </span>
-                              {task.data?.unscheduled ? (
-                                <span className="shrink-0 text-xs text-muted-foreground">
-                                  마감
-                                </span>
-                              ) : null}
-                              {subtaskCounts.total > 0 ? (
-                                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                  {subtaskCounts.completed}/{subtaskCounts.total}
-                                </span>
-                              ) : null}
-                            </div>
+                            ) : null}
+                            {!simple && subtaskCounts.total > 0 ? (
+                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                {subtaskCounts.completed}/{subtaskCounts.total}
+                              </span>
+                            ) : null}
+                          </div>
+                        )
+
+                        // 메뉴의 감싸는 div를 그대로 두어 배치가 같다.
+                        return simple ? (
+                          <div key={task.id}>{chip}</div>
+                        ) : (
+                          <TaskContextMenu
+                            key={task.id}
+                            scheduledDate={getTaskDates(task).scheduledDate}
+                            onOpen={() => onOpenTaskDetail(task.id)}
+                            onMove={(date) => onRescheduleTask(task.id, date)}
+                            onDelete={() => onDeleteTask(task.id)}
+                          >
+                            {chip}
                           </TaskContextMenu>
                         )
                       })}
