@@ -12,14 +12,12 @@ import {
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTheme } from "next-themes"
-import { cn } from "cn"
 import { toast } from "sonner"
 import {
   BellIcon,
   BookOpenIcon,
   CalendarIcon,
   CheckIcon,
-  ChevronsUpDownIcon,
   FolderKanbanIcon,
   HomeIcon,
   LogOutIcon,
@@ -82,7 +80,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { isDesktopViewForced, showDefaultView } from "@/lib/view-mode"
-import { WORKSPACES, type Workspace } from "@/lib/workspaces"
 
 interface NavItem {
   id: string
@@ -132,117 +129,6 @@ function isDialogOpen() {
       '[role="dialog"]:not([data-mobile="true"]), [role="alertdialog"]'
     )
   ).some((dialog) => dialog.checkVisibility())
-}
-
-function BrandMark({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "bg-sidebar-primary text-sidebar-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-md",
-        className
-      )}
-    >
-      <svg
-        viewBox="25.5002 25.1352 50 50"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="size-3"
-      >
-        <circle cx="70.634" cy="29.8334" r="4.69799" fill="currentColor" />
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M25.668 57.0144V29.8332C25.668 27.2386 27.7713 25.1352 30.366 25.1352C32.9606 25.1352 35.0639 27.2386 35.0639 29.8332V57.0144C35.0639 61.833 38.9702 65.7392 43.7888 65.7392H57.2116C62.0302 65.7392 65.9364 61.833 65.9364 57.0144V43.7258C65.9364 41.1312 68.0398 39.0278 70.6344 39.0278C73.229 39.0278 75.3324 41.1312 75.3324 43.7258V57.0144C75.3324 67.0222 67.2194 75.1352 57.2116 75.1352H43.7888C33.7809 75.1352 25.668 67.0222 25.668 57.0144Z"
-          fill="currentColor"
-        />
-      </svg>
-    </span>
-  )
-}
-
-function WorkspaceSwitcher({
-  workspace,
-  onSelect,
-}: {
-  workspace: Workspace
-  onSelect: (workspace: Workspace) => void
-}) {
-  return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <SidebarMenuButton
-                type="button"
-                size="lg"
-                className="aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
-              />
-            }
-          >
-            <BrandMark className="size-8 rounded-lg [&>svg]:size-4" />
-            <span className="grid min-w-0 flex-1 text-left leading-tight">
-              <span className="truncate text-sm font-medium">
-                {workspace.name}
-              </span>
-              <span className="text-sidebar-foreground/70 truncate text-xs">
-                {workspace.plan}
-              </span>
-            </span>
-            <ChevronsUpDownIcon
-              className="ml-auto opacity-60"
-              aria-hidden="true"
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="bottom"
-            align="start"
-            className="w-auto min-w-56"
-          >
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>워크스페이스</DropdownMenuLabel>
-              {WORKSPACES.map((item) => (
-                <DropdownMenuItem
-                  key={item.id}
-                  onClick={() => {
-                    onSelect(item)
-                    toast.success("워크스페이스 전환", {
-                      description: `${item.name} 공간으로 전환했습니다.`,
-                    })
-                  }}
-                >
-                  <Avatar size="sm">
-                    <AvatarFallback>{item.initials}</AvatarFallback>
-                  </Avatar>
-                  <span className="truncate">{item.name}</span>
-                  {item.id === workspace.id ? (
-                    <CheckIcon
-                      className="ml-auto size-3.5"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() =>
-                  toast("새 워크스페이스", {
-                    description: "워크스페이스 생성 기능은 곧 연결됩니다.",
-                  })
-                }
-              >
-                <PlusIcon aria-hidden="true" />
-                새 워크스페이스
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    </SidebarMenu>
-  )
 }
 
 function PrimaryNav() {
@@ -539,7 +425,6 @@ export function AppSidebar({
   initialBookTabs = [],
   initialProjects = [],
 }: AppSidebarProps) {
-  const [workspace, setWorkspace] = useState<Workspace>(WORKSPACES[0])
   const [newTaskDraft, setNewTaskDraft] =
     useState<CalendarEvent<CalendarTaskData> | null>(null)
   const pathname = usePathname()
@@ -605,7 +490,6 @@ export function AppSidebar({
         onContextMenu={preventNativeContextMenu}
       >
         <SidebarHeader>
-          <WorkspaceSwitcher workspace={workspace} onSelect={setWorkspace} />
           <SearchTrigger
             ref={searchTriggerRef}
             shortcut={isMac ? "⌘K" : "Ctrl+K"}
