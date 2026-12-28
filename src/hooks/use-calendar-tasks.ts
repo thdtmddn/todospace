@@ -272,7 +272,11 @@ export function useCalendarTasks(initialTasks: TaskRecord[]) {
         },
       })
       const moved = await actions.moveTask(
-        { id: taskId, title: event.title },
+        {
+          id: taskId,
+          title: event.title,
+          scheduledDate: getTaskDates(event).scheduledDate,
+        },
         date && start
       )
       if (!moved) rollback()

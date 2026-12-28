@@ -23,6 +23,7 @@ import {
   type StatusRowChange,
   type TaskTree,
 } from "@/lib/subtasks"
+import { parseDateKey } from "@/lib/date-key"
 import { createClient } from "@/lib/supabase/client"
 import type { SubtaskItem } from "@/types/calendar"
 
@@ -96,10 +97,21 @@ export function useTaskActions() {
     const undoable = (
       message: string,
       title: string,
-      restore: () => Promise<void>
+      restore: () => Promise<void>,
+      {
+        show = toast,
+        description = title,
+        id,
+      }: {
+        show?: typeof toast.success
+        description?: string
+        id?: string
+      } = {}
     ) => {
-      toast(message, {
-        description: title,
+      show(message, {
+        // id가 없으면 sonner가 새로 붙인다.
+        ...(id && { id }),
+        description,
         duration: UNDO_DURATION,
         action: {
           label: "되돌리기",
@@ -176,14 +188,35 @@ export function useTaskActions() {
         }
       },
 
-      async moveTask(task: { id: string; title: string }, date: Date | null) {
+      /** task.scheduledDate는 옮기기 전 예정일. */
+      async moveTask(
+        task: { id: string; title: string; scheduledDate: string | null },
+        date: Date | null
+      ) {
         try {
           await updateTaskScheduledDate(createClient(), task.id, date)
-          toast.success("일정을 이동했습니다", {
-            description: `${task.title} · ${
-              date ? format(date, "M월 d일 (EEE)", { locale: ko }) : "날짜 없음"
-            }`,
-          })
+          const message = "일정을 이동했습니다"
+          const description = `${task.title} · ${
+            date ? format(date, "M월 d일 (EEE)", { locale: ko }) : "날짜 없음"
+          }`
+          // 모바일 알림에는 '되돌리기'를 붙이지 않는다.
+          if (document.documentElement.dataset.ui === "mobile") {
+            toast.success(message, { description })
+          } else {
+            const previous = task.scheduledDate
+            undoable(
+              message,
+              task.title,
+              () =>
+                updateTaskScheduledDate(
+                  createClient(),
+                  task.id,
+                  previous ? parseDateKey(previous) : null
+                ),
+              // 같은 작업을 다시 옮기면 이전 '되돌리기'를 덮어쓴다.
+              { show: toast.success, description, id: `move-${task.id}` }
+            )
+          }
           router.refresh()
           return true
         } catch {
