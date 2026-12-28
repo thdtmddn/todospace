@@ -8,7 +8,6 @@ export interface DraggedTask {
 }
 
 let current: DraggedTask | null = null
-let dropPath: EventTarget[] = []
 let startTimer: ReturnType<typeof setTimeout> | undefined
 let dropTimer: ReturnType<typeof setTimeout> | undefined
 const listeners = new Set<() => void>()
@@ -34,14 +33,8 @@ export function getTaskDragServerSnapshot() {
   return null
 }
 
-/** 마지막 끌기가 놓인 곳까지의 경로. 취소했으면 비어 있다. */
-export function getTaskDropPath() {
-  return dropPath
-}
-
 export function startTaskDrag(task: DraggedTask) {
   endTaskDrag()
-  dropPath = []
   document.addEventListener("drop", handleDrop, true)
   document.addEventListener("dragend", handleDragEnd, true)
   document.addEventListener("pointermove", handlePointerMove, true)
@@ -66,7 +59,6 @@ export function endTaskDrag() {
 
 // 끌던 요소가 놓으면서 사라지면 dragend가 오지 않으므로 drop에서도 끝낸다.
 function handleDrop(event: DragEvent) {
-  dropPath = event.composedPath()
   const target = event.target
   // 입력칸에 놓아도 작업 id가 적히지 않게 한다.
   if (

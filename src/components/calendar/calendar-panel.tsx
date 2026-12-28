@@ -16,7 +16,6 @@ import { useAppPathname } from "@/hooks/use-app-pathname"
 import {
   getTaskDragServerSnapshot,
   getTaskDragSnapshot,
-  getTaskDropPath,
   subscribeTaskDrag,
 } from "@/lib/task-drag"
 import type { TaskRecord } from "@/types/calendar"
@@ -24,9 +23,8 @@ import type { ProjectItem } from "@/types/project"
 
 const EDGE_WIDTH = 4
 const EDGE_DELAY = 200
-/** 끌어서 연 패널이 놓은 뒤와 취소한 뒤에 닫히기까지 */
-const DROPPED_CLOSE_DELAY = 1200
-const CANCELED_CLOSE_DELAY = 150
+/** 끌어서 연 패널에서 마우스가 나간 뒤 닫히기까지 */
+const CLOSE_DELAY = 150
 
 /** 이것들이 떠 있는 동안에는 가장자리에 머물러도 열지 않는다. */
 const POPUP_SELECTOR = [
@@ -42,9 +40,9 @@ const POPUP_SELECTOR = [
   .map((slot) => `[data-slot="${slot}"]`)
   .join(",")
 
-function isPopupOpen() {
-  return Array.from(document.querySelectorAll(POPUP_SELECTOR)).some((element) =>
-    element.checkVisibility()
+function isPopupOpen(ignore?: Element | null) {
+  return Array.from(document.querySelectorAll(POPUP_SELECTOR)).some(
+    (element) => element !== ignore && element.checkVisibility()
   )
 }
 
@@ -89,54 +87,85 @@ function useRightEdgeHover(enabled: boolean, onHover: () => void) {
 }
 
 /**
- * 끌어서 연 패널은 패널에 놓거나 끌기를 그만두면 스스로 닫힌다.
- * 패널을 누르면 직접 연 것으로 보고, 다음 끌기부터는 패널에 놓았을 때만 닫는다.
+ * 끌어서 연 패널은 마우스가 패널 밖에 있게 되면 닫힌다.
+ * 패널 위에서 끌기가 끝나면 마우스가 밖으로 나갈 때까지 둔다.
  */
 function useDragAutoClose(
   open: boolean,
   panelRef: React.RefObject<HTMLDivElement | null>,
   close: () => void
 ) {
-  const dragRef = useRef<"opening" | "later" | null>(null)
-  const timerRef = useRef<number | undefined>(undefined)
+  const openedByDragRef = useRef(false)
 
-  useEffect(
-    () =>
-      subscribeTaskDrag(() => {
-        window.clearTimeout(timerRef.current)
-        if (getTaskDragSnapshot()) {
-          if (dragRef.current) dragRef.current = "later"
-          return
-        }
-        const panel = panelRef.current
-        const dropped = panel !== null && getTaskDropPath().includes(panel)
-        if (!dragRef.current || (!dropped && dragRef.current === "later")) return
-        timerRef.current = window.setTimeout(
-          close,
-          dropped ? DROPPED_CLOSE_DELAY : CANCELED_CLOSE_DELAY
-        )
-      }),
-    [close, panelRef]
-  )
-
-  // 다른 방법으로 닫혔거나 사라지면 예약한 닫기를 버린다.
   useEffect(() => {
-    if (!open) return
-    return () => {
-      window.clearTimeout(timerRef.current)
-      dragRef.current = null
-    }
-  }, [open])
+    if (!open || !openedByDragRef.current) return
+    let timer: number | undefined
+    // 끄는 동안 마지막으로 알게 된 마우스 위치
+    let lastX: number | null = null
 
-  return {
-    openedByDrag: useCallback(() => {
-      dragRef.current = "opening"
-    }, []),
-    keepOpen: useCallback(() => {
-      window.clearTimeout(timerRef.current)
-      dragRef.current = null
-    }, []),
-  }
+    // 밀려 들어오는 중에도 맞도록 위치 대신 너비로 잰다.
+    const isOutside = (clientX: number) => {
+      const panel = panelRef.current
+      return panel !== null && clientX < window.innerWidth - panel.offsetWidth
+    }
+    const cancel = () => {
+      window.clearTimeout(timer)
+      timer = undefined
+    }
+    const schedule = () => {
+      if (timer !== undefined || isPopupOpen(panelRef.current)) return
+      timer = window.setTimeout(() => {
+        timer = undefined
+        if (!isPopupOpen(panelRef.current)) close()
+      }, CLOSE_DELAY)
+    }
+    const handleDragPosition = (event: DragEvent) => {
+      // Esc로 취소한 dragend는 좌표가 0, 0일 수 있다.
+      if (event.type === "dragend" && !event.clientX && !event.clientY) return
+      lastX = event.clientX
+    }
+    // 빨리 놓으면 dragover가 늦어서 drop과 dragend의 위치도 본다.
+    const dragEvents = ["dragover", "drop", "dragend"] as const
+    const handleMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return
+      if (!isOutside(event.clientX)) cancel()
+      else if (event.buttons === 0) schedule()
+    }
+    const unlisten = () => {
+      dragEvents.forEach((type) =>
+        window.removeEventListener(type, handleDragPosition, true)
+      )
+      document.removeEventListener("pointermove", handleMove)
+    }
+    // 끄는 동안에는 위치만 기억하고, 아닐 때는 마우스가 나가는지 본다.
+    const sync = () => {
+      cancel()
+      unlisten()
+      if (getTaskDragSnapshot()) {
+        lastX = null
+        // task-drag가 document에서 끌기를 끝내기 전에 읽도록 window에 건다.
+        dragEvents.forEach((type) =>
+          window.addEventListener(type, handleDragPosition, true)
+        )
+        return
+      }
+      document.addEventListener("pointermove", handleMove)
+      if (lastX !== null && isOutside(lastX)) schedule()
+    }
+
+    sync()
+    const unsubscribe = subscribeTaskDrag(sync)
+    return () => {
+      unsubscribe()
+      cancel()
+      unlisten()
+      openedByDragRef.current = false
+    }
+  }, [open, close, panelRef])
+
+  return useCallback(() => {
+    openedByDragRef.current = true
+  }, [])
 }
 
 type OpenedBy = "hover" | "pointer" | "keyboard"
@@ -171,7 +200,11 @@ export function CalendarPanel({
       getTaskDragServerSnapshot
     ) !== null
   const close = useCallback(() => setOpen(false), [])
-  const { openedByDrag, keepOpen } = useDragAutoClose(open, panelRef, close)
+  const openedByDrag = useDragAutoClose(open, panelRef, close)
+  const openByDrag = useCallback(() => {
+    openedByDrag()
+    openByHover()
+  }, [openedByDrag, openByHover])
 
   if (onCalendar) return null
 
@@ -195,14 +228,8 @@ export function CalendarPanel({
       </button>
 
       {dragging && !open ? (
-        <CalendarDropHint
-          onHover={() => {
-            openedByDrag()
-            openByHover()
-          }}
-          // 열리기 전에 놓으면 작업은 옮기지 않고, 직접 연 것처럼 열어 둔다.
-          onDrop={openByHover}
-        />
+        // 열리기 전에 놓으면 작업은 옮기지 않고, 끌어서 연 것처럼 연다.
+        <CalendarDropHint onHover={openByDrag} onDrop={openByDrag} />
       ) : null}
 
       <Sheet
@@ -219,7 +246,6 @@ export function CalendarPanel({
         <SheetContent
           ref={panelRef}
           side="right"
-          onPointerDownCapture={keepOpen}
           showOverlay={false}
           showCloseButton={false}
           // 입력 중인 칸의 포커스를 빼앗지 않는다. 키보드로 열었을 때만 옮긴다.
