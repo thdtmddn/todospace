@@ -52,6 +52,29 @@ export function getTaskEventsForDay(
   )
 }
 
+/**
+ * 날짜(자정의 getTime)별 작업. 달력 칸마다 전체를 훑지 않는다.
+ * 칸에 담기는 작업과 순서는 getTaskEventsForDay와 같다.
+ */
+export function groupTaskEventsByDay(
+  events: readonly TaskEvent[]
+): Map<number, TaskEvent[]> {
+  const days = new Map<number, TaskEvent[]>()
+  for (const event of events) {
+    for (
+      let day = startOfDay(event.start);
+      day < event.end;
+      day = addDays(day, 1)
+    ) {
+      const list = days.get(day.getTime())
+      if (list) list.push(event)
+      else days.set(day.getTime(), [event])
+    }
+  }
+  days.forEach((list, day) => days.set(day, sortTaskEvents(list)))
+  return days
+}
+
 /** 지난 날짜에 끝내지 않은 작업이 남았는지. today는 useToday()의 값. */
 export function hasOverdueTask(
   day: Date,
