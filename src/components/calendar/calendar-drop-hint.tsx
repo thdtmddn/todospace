@@ -51,7 +51,11 @@ export function CalendarDropHint({
       )}
     >
       <CalendarIcon aria-hidden="true" className="size-6" />
-      여기로 끌면 캘린더가 열려요
+      <span>
+        여기로 끌면
+        <br />
+        캘린더가 열려요
+      </span>
     </div>
   )
 }
